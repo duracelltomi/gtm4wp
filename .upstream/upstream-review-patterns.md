@@ -611,6 +611,10 @@ our side changes and no test fails: the stand-ins deliver raw input (UC-3).
 coerces earlier or for more callers, list the checks of ours downstream of it and ask what
 input each one can still observe. Route the answer to `/code-review`; the claim is ours.
 
+**Corollary (S10):** the pipeline kept moving inside the RC window: RC3 added a second
+validation of the cast value that RC1 did not have. A recorded copy of such a pipeline (U209)
+is re-derived at the last RC before GA, not only at the release that introduced the move.
+
 ### UC-1: A version floor written in N places drifts ⭐
 
 The PHP floor appears in the plugin header, the runtime `version_compare` gate, and
@@ -836,6 +840,7 @@ and that is what the registry row tracks.
 
 | Date | Action |
 |------|--------|
+| 2026-12-01 (S10) | Amended **UD-26** with the RC-window corollary: core changed the ability input pipeline again between 7.2-RC1 and RC3, so a mirror of it (U209) is re-derived at the last RC. |
 | 2026-11-17 (S9) | Added **UD-26** (upstream coercion moved ahead of our validator neuters it; D59 on U155 at WP 7.2-RC1). Amended **UD-12** (a moved repository answers with an empty list, not a 404: the CF7 repo) and **UD-14** (an API list with a cap, the 300-file GitHub compare, is a truncated transport; diff packages instead). Sweep 9 itself: escalation on WP 7.2-RC1 day and WC 11.3.0; section A and the deprecation audit clean at RC1, the noscript fix holds; WC claim one minor behind (D57); a WC 11.3 form-class change (D58) and EDD `on_hold` (D60); five unrowed families from the review 53/57 fixes registered (U202–U207); `npm audit` 63 dev-only (D68). |
 | 2026-10-09 (S8) | Amended **UD-7** (the RC → GA step is not a formality: WC 11.2.0 added eight fixes over rc.1 and shipped a day late; diff the packages before carrying a pre-release verdict, bump at the tag). Sweep 8 itself: WC-scoped, 11.2.0 GA, section B clean at GA, one declaration finding (D56). |
 | 2026-10-06 (S7) | Amended **UD-20** (second example: a site-level cart/checkout setting read as the presence of the Mini-Cart block; probe co-occurrence, not existence — D50). Added **UD-25** (a rationale naming upstream's implementation technology is a coupling). Sweep 7 itself: WC 11.2 GA not tagged on its calendar day; the 11.1.2 → 11.2.0-rc.1 diff of the coupled files is clean, so the claim stays 11.1.2 until the tag. CF7 6.2.0 and WP 7.1.3 shipped the same day, both clean. Four unrowed couplings registered (U182–U185); `npm audit` back to 80 dev-only (D51). |
