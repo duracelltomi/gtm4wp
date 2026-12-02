@@ -13,6 +13,7 @@
 * Fixed: on block themes, a grouped product added with the Add to Cart + Options block now sends `add_to_cart` with the chosen child products. Before, nothing was sent, or the parent product was. The children now also appear in `view_item_list`. If the store refuses one child of an otherwise successful add, that child is still reported.
 * Fixed: on a grouped product page, an unticked child that can be bought only once no longer counts as one unit in `add_to_cart`.
 * Fixed: shop and cart pages no longer stop with a fatal error when the theme or another plugin hands over an empty add to cart button or cart remove link, as reported on a Woodmart store. Thanks to @marco1970 for the report.
+* Fixed: with the **CheckoutWC compatibility** option on, `add_shipping_info` and `add_payment_info` now fire when the shopper moves to the shipping and payment steps of CheckoutWC, and the fallback on order submit works too (#495). Thanks to @ignacyhologa for the report and the fix.
 * Updated: tested with WooCommerce 11.3.0.
 
 ## 2.1.1 (2026-11-05)
