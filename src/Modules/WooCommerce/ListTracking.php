@@ -143,6 +143,12 @@ final class ListTracking {
 	 * @return string The link HTML, with product data added for standalone buttons.
 	 */
 	public function add_to_cart_link_filter( $link, $product = null ) {
+		// Another callback on this filter can hand over a non-string (null on a
+		// Woodmart store); pass it on untouched instead of a TypeError.
+		if ( ! is_string( $link ) ) {
+			return $link;
+		}
+
 		// Inside a product loop the list markup already carries the product data.
 		if ( doing_action( 'woocommerce_after_shop_loop_item' ) ) {
 			return $link;
@@ -228,6 +234,11 @@ final class ListTracking {
 	 * @return string The updated remove product from cart link with product data added in data attributes.
 	 */
 	public function cart_item_remove_link_filter( $remove_from_cart_link ) {
+		// Same guard as add_to_cart_link_filter(): another callback may return a non-string.
+		if ( ! is_string( $remove_from_cart_link ) ) {
+			return $remove_from_cart_link;
+		}
+
 		$gtm4wp_cart_item_proddata = $GLOBALS['gtm4wp_cart_item_proddata'] ?? null;
 
 		if ( ! isset( $gtm4wp_cart_item_proddata ) ) {

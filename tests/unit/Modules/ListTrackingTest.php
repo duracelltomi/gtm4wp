@@ -595,6 +595,39 @@ final class ListTrackingTest extends TestCase {
 		$this->assertStringContainsString( 'Test Product', $result, 'The encoded data must include the actual product.' );
 	}
 
+	/**
+	 * Values another callback on the same WooCommerce filter can hand over.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function non_string_link_cases(): array {
+		return array(
+			'null'  => array( null ),
+			'false' => array( false ),
+			'array' => array( array( 'x' ) ),
+		);
+	}
+
+	/**
+	 * A theme's earlier callback returned null on a live store (Woodmart, 2026-12-02)
+	 * and the string-typed helper threw a TypeError on every product list.
+	 *
+	 * @param mixed $link The value the filter received.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'non_string_link_cases' )]
+	public function test_link_filters_pass_a_non_string_through_untouched( $link ): void {
+		Functions\when( 'doing_action' )->justReturn( false );
+		$list_tracking = $this->make_list_tracking( array( GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true ) );
+
+		$this->assertSame( $link, $list_tracking->add_to_cart_link_filter( $link, $this->make_product() ) );
+
+		$GLOBALS['gtm4wp_cart_item_proddata'] = array(
+			'item_id'   => 1,
+			'item_name' => 'X',
+		);
+		$this->assertSame( $link, $list_tracking->cart_item_remove_link_filter( $link ) );
+	}
+
 	public function test_add_to_cart_link_filter_skips_buttons_inside_a_product_loop(): void {
 		// Inside a loop the .gtm4wp_productdata span already carries the data, so the
 		// button must be left untouched to avoid duplicating it.
