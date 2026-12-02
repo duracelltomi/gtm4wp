@@ -229,6 +229,69 @@ function gtm4wp_woocommerce_checkoutwc_step( step ) {
  *                                  is confirmed.
  * @return {boolean} Whether an add_to_cart event was tracked.
  */
+/**
+ * Cancelable event dispatched on the product form right before a product page
+ * add_to_cart is pushed (#494). event.detail = { items, value, currency, form,
+ * button }; a listener may replace detail.items and detail.value (it must keep
+ * them in step), or call preventDefault() to drop the push and send its own.
+ */
+const GTM4WP_BEFORE_ADD_TO_CART_EVENT = 'gtm4wp:before-add-to-cart';
+
+/**
+ * Runs the before-add-to-cart event, then emits the product page add_to_cart
+ * with whatever the listeners left in the event detail.
+ *
+ * @param {Function} emit   The push (or the block path's queue).
+ * @param {Element}  form   The product form.
+ * @param {Element}  button The add-to-cart button.
+ * @param {Object[]} items  The GA4 items built from the page.
+ * @param {Object}   params The currency and value of the event.
+ * @return {boolean} Whether add_to_cart was emitted.
+ */
+function gtm4wp_emit_single_add_to_cart( emit, form, button, items, params ) {
+	const detail = {
+		// Copies: a listener must not change the stored variation for the next click.
+		items: items.map( function ( item ) {
+			return Object.assign( {}, item );
+		} ),
+		value: params.value,
+		currency: params.currency,
+		form,
+		button,
+	};
+
+	try {
+		const proceed = form.dispatchEvent(
+			new window.CustomEvent( GTM4WP_BEFORE_ADD_TO_CART_EVENT, {
+				bubbles: true,
+				cancelable: true,
+				detail,
+			} )
+		);
+
+		if ( ! proceed ) {
+			return false;
+		}
+	} catch ( e ) {}
+
+	const final_items = Array.isArray( detail.items )
+		? detail.items.filter( function ( item ) {
+				return item && 'object' === typeof item;
+		  } )
+		: [];
+
+	if ( 0 === final_items.length ) {
+		return false;
+	}
+
+	emit( 'add_to_cart', final_items, {
+		currency: params.currency,
+		value: gtm4wp_make_sure_is_float( detail.value ),
+	} );
+
+	return true;
+}
+
 function gtm4wp_track_single_add_to_cart(
 	trigger_element,
 	product_form,
@@ -284,14 +347,20 @@ function gtm4wp_track_single_add_to_cart(
 			gtm4wp_last_selected_product_variation.quantity =
 				null === variation_qty || variation_qty < 1 ? 1 : variation_qty;
 
-			emit( 'add_to_cart', [ gtm4wp_last_selected_product_variation ], {
-				currency: gtm4wp_currency,
-				// A number, as every other push sends it (#582).
-				value: gtm4wp_make_sure_is_float(
-					gtm4wp_last_selected_product_variation.price *
-						gtm4wp_last_selected_product_variation.quantity
-				),
-			} );
+			return gtm4wp_emit_single_add_to_cart(
+				emit,
+				form,
+				add_to_cart_button,
+				[ gtm4wp_last_selected_product_variation ],
+				{
+					currency: gtm4wp_currency,
+					// A number, as every other push sends it (#582).
+					value: gtm4wp_make_sure_is_float(
+						gtm4wp_last_selected_product_variation.price *
+							gtm4wp_last_selected_product_variation.quantity
+					),
+				}
+			);
 		}
 	} else if ( product_is_grouped ) {
 		// Scoped to this form: another grouped form on the page is not this add.
@@ -355,10 +424,16 @@ function gtm4wp_track_single_add_to_cart(
 			return false;
 		}
 
-		emit( 'add_to_cart', products, {
-			currency: gtm4wp_currency,
-			value: gtm4wp_make_sure_is_float( sum_value ),
-		} );
+		return gtm4wp_emit_single_add_to_cart(
+			emit,
+			form,
+			add_to_cart_button,
+			products,
+			{
+				currency: gtm4wp_currency,
+				value: gtm4wp_make_sure_is_float( sum_value ),
+			}
+		);
 	} else {
 		// The hidden span is the current markup: an input inside the form flips
 		// WooCommerce's blockified add-to-cart form into legacy POST mode (#462).
@@ -399,12 +474,18 @@ function gtm4wp_track_single_add_to_cart(
 		}
 		delete productdata.internal_id;
 
-		emit( 'add_to_cart', [ productdata ], {
-			currency: gtm4wp_currency,
-			value: gtm4wp_make_sure_is_float(
-				productdata.price * productdata.quantity
-			),
-		} );
+		return gtm4wp_emit_single_add_to_cart(
+			emit,
+			form,
+			add_to_cart_button,
+			[ productdata ],
+			{
+				currency: gtm4wp_currency,
+				value: gtm4wp_make_sure_is_float(
+					productdata.price * productdata.quantity
+				),
+			}
+		);
 	}
 
 	return true;

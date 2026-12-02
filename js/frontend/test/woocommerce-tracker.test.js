@@ -3377,3 +3377,198 @@ describe( 'gtm4wp-woocommerce grouped products in the Add to Cart + Options bloc
 		expect( () => track() ).not.toThrow();
 	} );
 } );
+
+/**
+ * #494: a cancelable gtm4wp:before-add-to-cart event on the product form lets a
+ * plugin that changes the cart on the server correct the product page
+ * add_to_cart, or cancel it and push its own.
+ */
+describe( 'gtm4wp-woocommerce gtm4wp:before-add-to-cart (#494)', () => {
+	const SIMPLE_FORM = ( classes = 'cart' ) =>
+		'<form class="' +
+		classes +
+		'">' +
+		'<span class="gtm4wp_single_productdata" data-gtm4wp_product_data=\'' +
+		JSON.stringify( { item_id: 5, price: 100, internal_id: 5 } ) +
+		"'></span>" +
+		'<input type="number" name="quantity" value="1" />' +
+		'<button type="button" class="single_add_to_cart_button">Add</button>' +
+		'</form>';
+
+	beforeEach( () => {
+		document.body.className = '';
+		global.gtm4wp_datalayer_name = 'dataLayer';
+		global.gtm4wp_currency = 'EUR';
+		global.gtm4wp_product_per_impression = 0;
+		global.gtm4wp_clear_ecommerce = false;
+		global.gtm4wp_console_log = false;
+		global.gtm4wp_use_sku_instead = false;
+		window.dataLayer = [];
+		window.gtm4wp_datalayer_max_timeout = 0;
+		window.google_tag_manager = { 'GTM-TEST': {} };
+		global.gtm4wp_push_ecommerce = jest.fn();
+		global.gtm4wp_make_sure_is_float = makeSureIsFloat;
+		global.gtm4wp_read_from_json = ( json, exclude = [] ) => {
+			const parsed = JSON.parse( json );
+			exclude.forEach( ( k ) => delete parsed[ k ] );
+			return parsed;
+		};
+		global.gtm4wp_read_json_from_node = ( el, key, exclude = [] ) => {
+			const raw = el && el.dataset && el.dataset[ key ];
+			if ( ! raw ) {
+				return false;
+			}
+			const parsed = JSON.parse( raw );
+			exclude.forEach( ( k ) => delete parsed[ k ] );
+			return parsed;
+		};
+		const jq = { on: () => jq, trigger: () => jq, ajaxSuccess: () => jq };
+		global.jQuery = jest.fn( () => jq );
+		jest.useFakeTimers();
+	} );
+
+	let listeners = [];
+
+	afterEach( () => {
+		listeners.forEach( ( l ) =>
+			document.removeEventListener( 'gtm4wp:before-add-to-cart', l )
+		);
+		listeners = [];
+		jest.useRealTimers();
+		delete window.google_tag_manager;
+		delete window.gtm4wp_datalayer_max_timeout;
+	} );
+
+	const listen = ( fn ) => {
+		listeners.push( fn );
+		document.addEventListener( 'gtm4wp:before-add-to-cart', fn );
+	};
+
+	const boot = ( markup ) => {
+		document.body.innerHTML = markup;
+		jest.isolateModules( () => require( '../gtm4wp-woocommerce' ) );
+		jest.runAllTimers();
+		global.gtm4wp_push_ecommerce.mockClear();
+	};
+
+	const track = () =>
+		window.gtm4wp_track_single_add_to_cart(
+			document.querySelector( '.single_add_to_cart_button' ),
+			document.querySelector( 'form' )
+		);
+
+	const addToCartCalls = () =>
+		global.gtm4wp_push_ecommerce.mock.calls.filter(
+			( c ) => c[ 0 ] === 'add_to_cart'
+		);
+
+	it( 'dispatches a cancelable, bubbling event with the items, value, form and button', () => {
+		boot( SIMPLE_FORM() );
+		let seen;
+		listen( ( e ) => {
+			seen = e;
+		} );
+
+		expect( track() ).toBe( true );
+
+		expect( seen ).toBeDefined();
+		expect( seen.cancelable ).toBe( true );
+		expect( seen.target ).toBe( document.querySelector( 'form' ) );
+		expect( seen.detail ).toEqual(
+			expect.objectContaining( {
+				value: 100,
+				currency: 'EUR',
+				form: document.querySelector( 'form' ),
+				button: document.querySelector( '.single_add_to_cart_button' ),
+			} )
+		);
+		expect( seen.detail.items ).toEqual( [
+			expect.objectContaining( { item_id: 5, quantity: 1 } ),
+		] );
+		// Unchanged by the listener: the page-built event is pushed as before.
+		expect( addToCartCalls()[ 0 ][ 1 ] ).toEqual( [
+			expect.objectContaining( { item_id: 5, price: 100 } ),
+		] );
+		expect( addToCartCalls()[ 0 ][ 2 ] ).toEqual( {
+			currency: 'EUR',
+			value: 100,
+		} );
+	} );
+
+	it( 'pushes the items and value a listener put in the detail', () => {
+		boot( SIMPLE_FORM() );
+		listen( ( e ) => {
+			e.detail.items[ 0 ].price = 112;
+			e.detail.items.push( { item_id: 9, price: 29.95, quantity: 1 } );
+			e.detail.value = 141.95;
+		} );
+
+		track();
+
+		const call = addToCartCalls()[ 0 ];
+		expect( call[ 1 ].map( ( i ) => i.item_id ) ).toEqual( [ 5, 9 ] );
+		expect( call[ 1 ][ 0 ].price ).toBe( 112 );
+		expect( call[ 2 ] ).toEqual( { currency: 'EUR', value: 141.95 } );
+	} );
+
+	it( 'pushes nothing when a listener cancels the event', () => {
+		boot( SIMPLE_FORM() );
+		listen( ( e ) => e.preventDefault() );
+
+		expect( track() ).toBe( false );
+		expect( addToCartCalls() ).toHaveLength( 0 );
+	} );
+
+	it( 'pushes nothing when a listener leaves no valid item', () => {
+		boot( SIMPLE_FORM() );
+		listen( ( e ) => {
+			e.detail.items = [ null, 'x' ];
+		} );
+
+		expect( track() ).toBe( false );
+		expect( addToCartCalls() ).toHaveLength( 0 );
+	} );
+
+	it( 'still pushes when a listener throws', () => {
+		boot( SIMPLE_FORM() );
+		listen( () => {
+			throw new Error( 'listener failed' );
+		} );
+		// A browser reports a listener's exception to window, not to the
+		// dispatcher; handle that report so the test sees the same thing.
+		const reported = [];
+		const onError = ( e ) => {
+			reported.push( e.message );
+			e.preventDefault();
+		};
+		window.addEventListener( 'error', onError );
+
+		try {
+			expect( track() ).toBe( true );
+		} finally {
+			window.removeEventListener( 'error', onError );
+		}
+
+		expect( addToCartCalls() ).toHaveLength( 1 );
+		expect( reported ).toEqual( [ 'listener failed' ] );
+	} );
+
+	it( 'queues nothing on a block product page when a listener cancels', () => {
+		boot( SIMPLE_FORM( 'wc-block-add-to-cart-with-options' ) );
+		listen( ( e ) => e.preventDefault() );
+
+		document
+			.querySelector( '.single_add_to_cart_button' )
+			.dispatchEvent(
+				new window.MouseEvent( 'click', { bubbles: true } )
+			);
+		document.body.dispatchEvent(
+			new window.CustomEvent( 'wc-blocks_added_to_cart', {
+				bubbles: true,
+				detail: { preserveCartData: true },
+			} )
+		);
+
+		expect( addToCartCalls() ).toHaveLength( 0 );
+	} );
+} );

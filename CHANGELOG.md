@@ -2,6 +2,7 @@
 
 ## 2.2
 
+* Added: for developers, a cancelable `gtm4wp:before-add-to-cart` event on the product form, dispatched before the product page `add_to_cart` is pushed. A plugin that changes the cart on the server can correct `items` and `value` in `event.detail`, or call `preventDefault()` and push its own event. (#494)
 * Changed: media progress events now start at 10%. The `mediaPercentage` 0 event is gone, since the `play` state of `gtm4wp.mediaPlayerStateChange` reports the start. If a GTM trigger uses `mediaPercentage` equal to 0, move it to that state. (#455)
 
 ## 2.1.2
