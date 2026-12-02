@@ -281,8 +281,11 @@ function gtm4wp_track_single_add_to_cart(
 	}
 
 	const product_variant_id = form.querySelectorAll( '[name=variation_id]' );
+	// The interactive Add to Cart + Options form has no grouped_form class; its
+	// per-child quantity[<id>] fields mark it (D58).
 	const product_is_grouped =
-		form.classList && form.classList.contains( 'grouped_form' );
+		( form.classList && form.classList.contains( 'grouped_form' ) ) ||
+		null !== form.querySelector( 'input[name^="quantity["]' );
 
 	if ( product_variant_id.length > 0 ) {
 		if ( gtm4wp_last_selected_product_variation ) {
@@ -304,10 +307,12 @@ function gtm4wp_track_single_add_to_cart(
 			} );
 		}
 	} else if ( product_is_grouped ) {
-		const products_in_group = document.querySelectorAll(
-			'.grouped_form .gtm4wp_productdata'
+		// Scoped to this form: another grouped form on the page is not this add.
+		const products_in_group = form.querySelectorAll(
+			'.gtm4wp_productdata'
 		);
 		const products = [];
+		const seen_ids = {};
 		let sum_value = 0;
 
 		products_in_group.forEach( function ( product_data_el ) {
@@ -316,22 +321,27 @@ function gtm4wp_track_single_add_to_cart(
 				'gtm4wp_product_data',
 				[ 'productlink' ]
 			);
-			if ( ! productdata ) {
+			if ( ! productdata || seen_ids[ productdata.internal_id ] ) {
 				return true;
 			}
+			seen_ids[ productdata.internal_id ] = true;
 
-			let product_qty = 0;
-			const product_qty_input = document.querySelectorAll(
-				'input[name=quantity\\[' + productdata.internal_id + '\\]]'
+			// Compared as text, not built into a selector: internal_id is filterable.
+			const qty_name = 'quantity[' + productdata.internal_id + ']';
+			const product_qty_input = Array.prototype.find.call(
+				form.querySelectorAll( 'input[name^="quantity["]' ),
+				function ( input ) {
+					return input.name === qty_name;
+				}
 			);
-			if ( product_qty_input.length > 0 ) {
-				product_qty = gtm4wp_read_quantity(
-					product_qty_input[ 0 ],
-					'value'
-				);
-			} else {
+			if ( ! product_qty_input ) {
 				return true;
 			}
+			// A sold-individually child is a checkbox whose value is always 1.
+			const product_qty =
+				'checkbox' === product_qty_input.type
+					? Number( product_qty_input.checked )
+					: gtm4wp_read_quantity( product_qty_input, 'value' );
 
 			// A row left at zero was not ordered; an unreadable field is one unit.
 			if ( 0 === product_qty ) {
