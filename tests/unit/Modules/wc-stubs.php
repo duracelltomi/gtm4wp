@@ -39,6 +39,10 @@ if ( ! class_exists( 'WC_Product' ) ) {
 		public function get_type() {
 			return $this->value( 'type', 'simple' );
 		}
+		// WC_Product::is_type(): one type or a list of types.
+		public function is_type( $type ) {
+			return $this->get_type() === $type || ( is_array( $type ) && in_array( $this->get_type(), $type, true ) );
+		}
 		public function get_sku() {
 			return $this->value( 'sku', '' );
 		}

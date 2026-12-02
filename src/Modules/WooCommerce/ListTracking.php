@@ -720,6 +720,33 @@ final class ListTracking {
 	}
 
 	/**
+	 * Executed during render_block_woocommerce/add-to-cart-with-options-grouped-product-item-selector.
+	 * The Add to Cart + Options block (block themes) renders grouped children
+	 * without the classic column label filter, so the same hidden span is added
+	 * to each child row here (D58, U211).
+	 *
+	 * @param string $block_content The rendered quantity selector of one child row.
+	 * @param array  $parsed_block  The parsed block (unused).
+	 * @param mixed  $instance      The block instance; its postId context is the child.
+	 * @return string The content with the child's product data span appended.
+	 */
+	public function grouped_product_block_item_data( $block_content, $parsed_block = array(), $instance = null ) {
+		if ( ! is_string( $block_content ) || '' === $block_content || ! $instance instanceof \WP_Block ) {
+			return $block_content;
+		}
+
+		$product = wc_get_product( (int) ( $instance->context['postId'] ?? 0 ) );
+
+		// Core renders the inner blocks once with the parent's context before the
+		// item block re-renders each child row; that pass is thrown away.
+		if ( ! $product instanceof \WC_Product || $product->is_type( 'grouped' ) ) {
+			return $block_content;
+		}
+
+		return $block_content . $this->grouped_product_list_column_label( '', $product );
+	}
+
+	/**
 	 * Executed during woocommerce_blocks_product_grid_item_html. Adds product list
 	 * data to WooCommerce's legacy grid blocks. The empty list type and index 0 are
 	 * deliberate placeholders: this filter carries no block context, so

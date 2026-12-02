@@ -1039,6 +1039,88 @@ final class ListTrackingTest extends TestCase {
 		);
 	}
 
+	public function test_grouped_block_item_appends_the_child_span_starting_at_index_one(): void {
+		$list_tracking = $this->make_list_tracking( array( GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true ) );
+		$child         = $this->make_product( array( 'id' => 31 ) );
+		Functions\when( 'wc_get_product' )->alias(
+			static function ( $id ) use ( $child ) {
+				return 31 === $id ? $child : false;
+			}
+		);
+
+		$out = $list_tracking->grouped_product_block_item_data( '<div>qty</div>', array(), new \WP_Block( array(), array( 'postId' => 31 ) ) );
+
+		$this->assertStringStartsWith( '<div>qty</div>', $out, 'The selector markup must be kept.' );
+		$this->assertStringContainsString( 'class="gtm4wp_productdata"', $out );
+		$this->assertStringContainsString( '&quot;internal_id&quot;:31', $out );
+		$this->assertStringContainsString( '&quot;index&quot;:1', $out, 'The first child keeps list position 1.' );
+		$this->assertSame( 2, $GLOBALS['gtm4wp_grouped_product_ix'] );
+	}
+
+	public function test_grouped_block_item_skips_the_parent_pass(): void {
+		// Core renders the inner blocks once with the grouped parent's context
+		// before the item block renders the children (D58, verifier trace).
+		$list_tracking = $this->make_list_tracking( array( GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true ) );
+		Functions\when( 'wc_get_product' )->justReturn(
+			$this->make_product(
+				array(
+					'id'   => 60,
+					'type' => 'grouped',
+				)
+			)
+		);
+
+		$out = $list_tracking->grouped_product_block_item_data( '<a>View</a>', array(), new \WP_Block( array(), array( 'postId' => 60 ) ) );
+
+		$this->assertSame( '<a>View</a>', $out );
+		$this->assertSame( 1, $GLOBALS['gtm4wp_grouped_product_ix'], 'The parent pass must not spend a list position.' );
+	}
+
+	/**
+	 * Inputs that must leave the selector markup untouched.
+	 *
+	 * @return array<string, array{0: mixed, 1: mixed}>
+	 */
+	public static function grouped_block_passthrough_cases(): array {
+		return array(
+			'empty content'      => array( '', array( 'postId' => 31 ) ),
+			'no block instance'  => array( '<div>qty</div>', null ),
+			'no postId context'  => array( '<div>qty</div>', array() ),
+			'unknown product id' => array( '<div>qty</div>', array( 'postId' => 999 ) ),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'grouped_block_passthrough_cases' )]
+	public function test_grouped_block_item_leaves_the_content_alone( $content, $context ): void {
+		$list_tracking = $this->make_list_tracking( array( GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true ) );
+		Functions\when( 'wc_get_product' )->justReturn( false );
+
+		$instance = null === $context ? null : new \WP_Block( array(), $context );
+
+		$this->assertSame( $content, $list_tracking->grouped_product_block_item_data( $content, array(), $instance ) );
+		$this->assertSame( 1, $GLOBALS['gtm4wp_grouped_product_ix'] );
+	}
+
+	public function test_grouped_block_item_encodes_a_hostile_product_name(): void {
+		$list_tracking = $this->make_list_tracking( array( GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true ) );
+		Functions\when( 'wc_get_product' )->justReturn(
+			$this->make_product(
+				array(
+					'id'    => 31,
+					'title' => '"><script>x&y</script>',
+				)
+			)
+		);
+
+		$out = $list_tracking->grouped_product_block_item_data( '<div></div>', array(), new \WP_Block( array(), array( 'postId' => 31 ) ) );
+
+		// Absent raw, present encoded: the whole payload stays inside one attribute.
+		$this->assertStringNotContainsString( '<script>', $out );
+		$this->assertSame( 1, preg_match( '/data-gtm4wp_product_data="([^"]*)"><\/span>$/', $out, $m ), 'No attribute break-out.' );
+		$item = json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true );
+		$this->assertSame( '"><script>x&y</script>', $item['item_name'] );
+	}
+
 	/**
 	 * The list-name setters are what give every impression and click its
 	 * `item_list_name`, so a wrong or missing one silently mislabels a whole

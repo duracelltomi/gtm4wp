@@ -55,6 +55,19 @@ if ( ! class_exists( 'WP_Post' ) ) {
 	}
 }
 
+if ( ! class_exists( 'WP_Block' ) ) {
+	// Core's constructor shape; only the resolved context is modelled.
+	class WP_Block {
+		public $parsed_block = array();
+		public $context      = array();
+
+		public function __construct( $block, $available_context = array(), $registry = null ) {
+			$this->parsed_block = $block;
+			$this->context      = $available_context;
+		}
+	}
+}
+
 if ( ! class_exists( 'WP_REST_Response' ) ) {
 	class WP_REST_Response {
 		private array $headers = array();

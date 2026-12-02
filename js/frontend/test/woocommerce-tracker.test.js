@@ -3017,3 +3017,235 @@ describe( 'gtm4wp-woocommerce Interactivity API variable product', () => {
 		expect( addToCartCalls() ).toHaveLength( 0 );
 	} );
 } );
+
+/**
+ * D58: grouped products rendered by WooCommerce's Add to Cart + Options block
+ * (block themes). Legacy mode keeps `cart grouped_form` on the form, interactive
+ * mode has neither class; in both the server now prints a child span next to
+ * each row's quantity[<id>] field.
+ */
+describe( 'gtm4wp-woocommerce grouped products in the Add to Cart + Options block (D58)', () => {
+	const span = ( data ) =>
+		'<span class="gtm4wp_productdata" data-gtm4wp_product_data=\'' +
+		JSON.stringify( data ) +
+		"'></span>";
+
+	const child = ( id, price, field ) =>
+		'<div class="wp-block-woocommerce-add-to-cart-with-options-grouped-product-item" role="listitem">' +
+		'<div class="wc-block-add-to-cart-with-options-grouped-product-item-selector">' +
+		( field ||
+			'<input type="number" name="quantity[' + id + ']" value="0" />' ) +
+		'</div>' +
+		span( {
+			item_id: id,
+			price,
+			internal_id: id,
+			productlink: 'https://shop/p' + id,
+		} ) +
+		'</div>';
+
+	// The parent's own span, as on a real product page: must never be reported.
+	const PARENT_SPAN =
+		'<span class="gtm4wp_single_productdata" data-gtm4wp_product_data=\'' +
+		JSON.stringify( { item_id: 60, price: 18, internal_id: 60 } ) +
+		"'></span>";
+
+	const blockForm = ( classes, rows ) =>
+		'<form class="wp-block-add-to-cart-with-options wc-block-add-to-cart-with-options' +
+		classes +
+		'">' +
+		rows +
+		PARENT_SPAN +
+		'<input type="hidden" name="add-to-cart" value="60" />' +
+		// type="button": jsdom cannot submit a form (requestSubmit is not implemented).
+		'<button type="button" class="single_add_to_cart_button wc-interactive">Add</button>' +
+		'</form>';
+
+	const ROWS = child( 37, 18 ) + child( 38, 18 ) + child( 31, 45 );
+
+	beforeEach( () => {
+		document.body.className = '';
+		global.gtm4wp_datalayer_name = 'dataLayer';
+		global.gtm4wp_currency = 'EUR';
+		global.gtm4wp_product_per_impression = 0;
+		global.gtm4wp_clear_ecommerce = false;
+		global.gtm4wp_console_log = false;
+		global.gtm4wp_use_sku_instead = false;
+		window.dataLayer = [];
+		window.gtm4wp_datalayer_max_timeout = 0;
+		window.google_tag_manager = { 'GTM-TEST': {} };
+		global.gtm4wp_push_ecommerce = jest.fn();
+		global.gtm4wp_make_sure_is_float = makeSureIsFloat;
+		global.gtm4wp_read_from_json = ( json ) => JSON.parse( json );
+		global.gtm4wp_read_json_from_node = ( el, key, exclude = [] ) => {
+			const raw = el && el.dataset && el.dataset[ key ];
+			if ( ! raw ) {
+				return false;
+			}
+			const parsed = JSON.parse( raw );
+			exclude.forEach( ( k ) => delete parsed[ k ] );
+			return parsed;
+		};
+		const jq = { on: () => jq, trigger: () => jq, ajaxSuccess: () => jq };
+		global.jQuery = jest.fn( () => jq );
+		jest.useFakeTimers();
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		delete window.google_tag_manager;
+		delete window.gtm4wp_datalayer_max_timeout;
+	} );
+
+	const boot = ( markup ) => {
+		document.body.innerHTML = markup;
+		jest.isolateModules( () => require( '../gtm4wp-woocommerce' ) );
+		jest.runAllTimers();
+		global.gtm4wp_push_ecommerce.mockClear();
+	};
+
+	const setQty = ( id, qty ) => {
+		document.querySelector( 'input[name="quantity[' + id + ']"]' ).value =
+			String( qty );
+	};
+
+	const addToCartCalls = () =>
+		global.gtm4wp_push_ecommerce.mock.calls.filter(
+			( c ) => c[ 0 ] === 'add_to_cart'
+		);
+
+	const track = () =>
+		window.gtm4wp_track_single_add_to_cart(
+			document.querySelector( '.single_add_to_cart_button' ),
+			document.querySelector( 'form' )
+		);
+
+	it( 'reports the chosen child of a legacy-mode block form', () => {
+		boot( blockForm( ' cart grouped_form', ROWS ) );
+		setQty( 31, 1 );
+
+		expect( track() ).toBe( true );
+
+		const calls = addToCartCalls();
+		expect( calls ).toHaveLength( 1 );
+		expect( calls[ 0 ][ 1 ] ).toEqual( [
+			expect.objectContaining( { item_id: 31, quantity: 1 } ),
+		] );
+		expect( calls[ 0 ][ 2 ].value ).toBe( 45 );
+	} );
+
+	it( 'reports the chosen children of an interactive form once WooCommerce confirms, never the parent', () => {
+		boot( blockForm( '', ROWS ) );
+		setQty( 31, 1 );
+		setQty( 37, 2 );
+
+		document
+			.querySelector( '.single_add_to_cart_button' )
+			.dispatchEvent(
+				new window.MouseEvent( 'click', { bubbles: true } )
+			);
+		expect( addToCartCalls() ).toHaveLength( 0 );
+
+		document.body.dispatchEvent(
+			new window.CustomEvent( 'wc-blocks_added_to_cart', {
+				bubbles: true,
+				detail: { preserveCartData: true },
+			} )
+		);
+
+		const calls = addToCartCalls();
+		expect( calls ).toHaveLength( 1 );
+		const ids = calls[ 0 ][ 1 ].map( ( item ) => item.item_id );
+		expect( ids ).toEqual( [ 37, 31 ] );
+		expect( ids ).not.toContain( 60 );
+		expect( calls[ 0 ][ 2 ].value ).toBe( 2 * 18 + 45 );
+		calls[ 0 ][ 1 ].forEach( ( item ) =>
+			expect( item ).not.toHaveProperty( 'internal_id' )
+		);
+	} );
+
+	it( 'counts a ticked sold-individually checkbox as one and skips an unticked one', () => {
+		boot(
+			blockForm(
+				' cart grouped_form',
+				child(
+					40,
+					10,
+					'<input type="checkbox" name="quantity[40]" value="1" />'
+				) +
+					child(
+						41,
+						20,
+						'<input type="checkbox" name="quantity[41]" value="1" checked />'
+					)
+			)
+		);
+
+		track();
+
+		const calls = addToCartCalls();
+		expect( calls ).toHaveLength( 1 );
+		expect( calls[ 0 ][ 1 ] ).toEqual( [
+			expect.objectContaining( { item_id: 41, quantity: 1 } ),
+		] );
+		expect( calls[ 0 ][ 2 ].value ).toBe( 20 );
+	} );
+
+	it( 'reads only its own form and counts a child printed twice once', () => {
+		boot(
+			blockForm(
+				' cart grouped_form',
+				child( 31, 45 ) + child( 31, 45 )
+			) +
+				'<form class="cart grouped_form">' +
+				child( 99, 7 ) +
+				'</form>'
+		);
+		document
+			.querySelectorAll( 'input[name="quantity[31]"]' )
+			.forEach( ( input ) => ( input.value = '2' ) );
+		setQty( 99, 5 );
+
+		track();
+
+		const calls = addToCartCalls();
+		expect( calls ).toHaveLength( 1 );
+		expect( calls[ 0 ][ 1 ] ).toHaveLength( 1 );
+		expect( calls[ 0 ][ 1 ][ 0 ] ).toEqual(
+			expect.objectContaining( { item_id: 31, quantity: 2 } )
+		);
+	} );
+
+	it( 'keeps a simple product form that wraps a product list on the simple branch', () => {
+		boot(
+			'<form class="cart">' +
+				'<span class="gtm4wp_single_productdata" data-gtm4wp_product_data=\'' +
+				JSON.stringify( { item_id: 5, price: 3, internal_id: 5 } ) +
+				"'></span>" +
+				'<input type="number" name="quantity" value="1" />' +
+				'<ul><li class="product">' +
+				span( { item_id: 6, price: 9, internal_id: 6 } ) +
+				'</li></ul>' +
+				'<button type="submit" class="single_add_to_cart_button">Add</button>' +
+				'</form>'
+		);
+
+		expect( track() ).toBe( true );
+		expect( addToCartCalls()[ 0 ][ 1 ] ).toEqual( [
+			expect.objectContaining( { item_id: 5, quantity: 1 } ),
+		] );
+	} );
+
+	it( 'does not throw on a filtered internal_id that is not a plain id', () => {
+		boot(
+			blockForm(
+				' cart grouped_form',
+				'<div><input type="number" name="quantity[1]" value="1" />' +
+					span( { item_id: 7, price: 1, internal_id: 'a"]' } ) +
+					'</div>'
+			)
+		);
+
+		expect( () => track() ).not.toThrow();
+	} );
+} );

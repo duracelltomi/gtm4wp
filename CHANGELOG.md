@@ -10,6 +10,8 @@
 * Fixed: on the block Checkout page, `add_shipping_info` and `add_payment_info` no longer fire as soon as the page loads. As on the classic checkout, they fire when the shopper changes the shipping or payment method, or when the order is placed, so expect fewer of both (#492). Thanks to @rodolphedecroix-design for the report.
 * Fixed: the `gtm4wp/replay-google-data-manager-refunds` ability accepts `references` as one comma-separated string on every WordPress version, as WordPress 7.2 does. Before, an MCP or WP-CLI call sending it that way was refused.
 * Fixed: the description of the Easy Digital Downloads **"Order statuses that trigger the purchase event"** setting now says that the default leaves out On Hold orders, which EDD uses for PayPal payments under review and for paid orders held over a used-up discount code.
+* Fixed: on block themes, a grouped product added with the Add to Cart + Options block now sends `add_to_cart` with the chosen child products. Before, nothing was sent, or the parent product was. The children now also appear in `view_item_list`. If the store refuses one child of an otherwise successful add, that child is still reported.
+* Fixed: on a grouped product page, an unticked child that can be bought only once no longer counts as one unit in `add_to_cart`.
 * Updated: tested with WooCommerce 11.3.0.
 
 ## 2.1.1 (2026-11-05)
