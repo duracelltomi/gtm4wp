@@ -1159,6 +1159,21 @@ Deep-pass re-audit of the oldest `[x]` rows (MediaEvents 07-13, ContactForm7 07-
 ConsentMode 07-14/15, Module Framework 07-10) produced #112 and nothing else; the
 ConsentMode bridges interpolate only the validated data-layer identifier.
 
+### Report 61 (scoped, pre-release 2.1.2): `.security/code-review-report-2026-12-03-1604.md`
+
+**Reviewed at:** `c8a7ad3` (branch `2.1`), range `2.1.1..2.1` (16 commits). **Scoped to the release branch: the base for
+the next full review on `master` stays `6b1a97b`.** No new surface; no escaping or capability issue in the range.
+**Defects 4 (Medium 1, Low 3 incl. the #697 update) · upkeep 2.** Adjudication: 3 verifiers; 1 mechanism refuted (the
+drafted WooCommerce Multilingual side effects, replaced by #701), 2 recommendations refuted or widened (#697, #702).
+Snapshots clean, HEAD unchanged.
+
+| # | Sev | Status | Actor | Where | Summary |
+|---|---|---|---|---|---|
+| 701 | Medium | open (unreleased code; fix before 2.1.2) | — | `src/Frontend/DefaultLanguage.php` | The WPML language is restored by name, which WPML 5.0+ treats as a new scope |
+| 702 | Low | open | — | main plugin file, `src/Frontend/Frontend.php` | The #488 guard does not cover the autoloader, `compat/constants.php` or `compat/functions.php` |
+| 703 | Low | open | — | `WooCommerceModule`, `EasyDigitalDownloadsModule` `add_global_vars()` | A non-array from an earlier callback of the global-vars filter stops every page |
+| 704 | Low (upkeep) | open | — | `HelpersTest` | A test comment states a recovery that does not happen under the cache-safe data layer |
+
 ### Report 60 (scoped): `.security/code-review-report-2026-11-17-2017.md`
 
 **Reviewed at:** `e2f653d`, scoped to one upstream handover (`.upstream` U155 / D59: WordPress 7.2 sanitizes ability
@@ -1182,7 +1197,7 @@ base for the next review stays `6b1a97b`.**
 
 | # | Sev | Status | Actor | Where | Summary |
 |---|---|---|---|---|---|
-| 697 | Low (provisional) | open (unverified; needs a live check) | — | `src/Modules/WooCommerce/ProductData.php`, `src/Ecommerce/Helpers.php` | Reliable purchase tracking may not recover a still-pending order under the cache-safe data layer on some servers |
+| 697 | Low | open (R61: mechanism confirmed, reach narrowed to block themes or unbuffered classic themes; fix needs design, not 2.1.2) | — | `src/Modules/WooCommerce/ProductData.php`, `src/Ecommerce/Helpers.php` | Reliable purchase tracking may not recover a still-pending order under the cache-safe data layer on some servers |
 
 ### Report 59: `.security/code-review-report-2026-11-04-1330.md`
 
@@ -1661,7 +1676,7 @@ ledger commit on `master`.
 | 453 | Low | open | — | WC `ListTracking`, `StoreApiData` (both) | Product data is built more than once per cart item and per Store API product |
 | 454 | Low | open (Info) | — | `2.0` copies | Complexity on `2.0` (#294 fixed on master only) |
 | 455 | Low | open (unverified) | — | push block vs WP Rocket exclusion (both) | A custom data-layer name may leave the push block outside the exclusion (RI-34) |
-| 456 | Low | open (unverified) | — | `gtm4wp-woocommerce-blocks.js` (both) | Store subscriber is not contained; it re-parses on every dispatch |
+| 456 | Low | partially fixed (R61: containment by #492 `2313aac`; the re-parse half stays open) | — | `gtm4wp-woocommerce-blocks.js` (both) | Store subscriber is not contained; it re-parses on every dispatch |
 | 457 | Low | open (unverified) | — | admin app (both) | Accessibility and an unsaved-changes guard |
 | 458 | Low | fixed (this ledger update) | — | Public Surface Inventory | Three A0 surfaces that are not routes had no row |
 

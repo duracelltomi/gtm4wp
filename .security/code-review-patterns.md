@@ -66,6 +66,7 @@ Scan this first. Each row is `ID — one-line litmus`. Jump to the full entry on
 - **RI-43** — a value promised to mirror another builder's number (refund amount ↔ purchase value) needs one shared rule, a test asserting the two agree for every option combination, and an input that carries the subtracted fields for every way the source record is created (a no-line refund carries none).
 - **RI-44** — a callback on a third-party hook is reached by every route that fires it; grep each `do_action` site and its permission check before writing "runs in the buyer's own request" (#598).
 - **RI-45** — a diagnostic that says "X is emitted" must be derived from the gate that emits X, not from a sibling emitter's gate; when two outputs are gated differently, a notice aligned with one says nothing about the other (#636).
+- **RI-46** — a third-party switch/restore pair closes with the API's own close call (WPML: `null`), never by re-naming the previous state, which opens a second scope on a stacked API (#701).
 - **RI-42** — a send-or-not guard must read a durable per-record marker, never a diagnostics ring: the ring is trimmed (routine rows first) and the guard's own skip rows supersede the evidence. If a ring fallback must stay, backfill the marker the first time it answers (#396).
 - **RI-39** — never "fix" a filtered getter under a new `: string` with a `(string)` cast: it is still fatal on an object and emits `"Array"`; guard with `is_string()` (#362).
 - **RI-34** — a pattern/exclusion list we hand to a third party that names a literal we used to hardcode is a second reader of it: when the literal becomes an option (RI-14), the list is silently narrowed on every non-default site (#325). Grep the literal as a string in every list we emit; prefer a fixed plugin-owned token over the user value.
@@ -1092,6 +1093,18 @@ container", and the notice then reported a healthy state for an output gated on 
   healthy; a green suite under both the old and the fixed gate means nothing pins it.
 - Same family as **RI-40** (a diagnostic reading an absence) and **RI-15** (a description is a contract).
 
+### RI-46: A third-party "switch" API is closed by its own close call, never by naming the previous state
+**Found:** R61, #701. A WPML default-language read restored the language with `wpml_switch_language( $current )`;
+since WPML 5.0 a language code always opens a scope on a stack and only `null` closes one, so every call leaked
+scopes while the language looked right right after the pair. A proposed fix from the vendor's own team had the same shape.
+- **The check:** for every switch/restore pair on someone else's state (`wpml_switch_language`, `switch_to_blog` /
+  `restore_current_blog`, `switch_to_locale` / `restore_previous_locale`, `wc_switch_to_site_locale`), read the
+  API's documented close form and use it, in a `finally`. Re-naming the old value is a second open on a stacked API.
+- **Test doubles model the stack** (push on open, pop on close) and assert it is empty afterwards and that an outer
+  scope survives; a single mutable slot hides the leak (UC-3).
+- Call sites at writing: 1 (`DefaultLanguage::read_in_default_language()`, 6 callers). Re-derive with
+  `grep -rn "switch_language\|switch_to_blog\|switch_to_locale" src/`.
+
 ## Project-Specific Anti-Patterns
 
 ### RI-26: A filterable predicate borrowed as a privacy gate can be moved by the site — in BOTH directions ⭐
@@ -2042,3 +2055,4 @@ Running both store integrations on one site is an **unsupported setup** (maintai
 | 2026-11-04 (Review 58) | Reviewed `1574d98..bdc063f` (R57's three fix commits) as the 2.1.0 final gate: 7 Low defects, 2 upkeep (#686–#694), no security finding above Low, no blocker in the code. RI-39 ledger corrected to 4 compile callbacks. Recommendations again the weak half: 3 of 5 refuted, including a one-line text rewording that was itself false. |
 | 2026-11-04 (Review 59) | Reviewed R58's fix session and the WordPress 7.2 `<noscript>` change as the last gate before 2.1.0: no defect, 2 upkeep items. The fix design changed shape at adjudication: a string split was safe today but failed badly if its invariant broke, so `the_tag()` takes a structured list and parses nothing. |
 | 2026-11-17 (Review 60, scoped) | Upstream handover U155/D59: WordPress 7.2 casts ability input inside `WP_Ability::execute()` for every caller. 0 security findings, 2 Low defects (#698 strict `confirm` unenforceable on 7.2, #699 `references` accepted on 7.2 only), 1 upkeep (#700). Amended **RI-37** (the platform can move the coercion under a callback-side check). Adjudication: mechanism and reach confirmed by trace; 1 recommendation refuted. Base for the next full review unchanged (`6b1a97b`). |
+| 2026-12-03 (Review 61, scoped pre-release 2.1.2) | Reviewed `2.1.1..2.1` at `c8a7ad3`: no security finding, no new surface. 1 Medium (#701, unreleased WPML restore), 2 Low (#702, #703), 1 upkeep (#704); #697 mechanism confirmed and reach narrowed; #456 half fixed. New **RI-46** (close a third-party switch with its own close call). Adjudication: 3 verifiers, 1 mechanism refuted, 2 recommendations revised. |
