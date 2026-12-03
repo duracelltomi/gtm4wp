@@ -2153,6 +2153,59 @@ final class ProductDataTest extends TestCase {
 	}
 
 	/**
+	 * WPML's "Adjust IDs for multilingual functionality" returns the terms of the
+	 * master product in the page language, so item_category and item_brand came
+	 * out translated (reported by the WPML team, U212). The term reads now run
+	 * with WPML switched to the default language. wp_get_post_terms() here models
+	 * that adjustment; the test above returns master terms in every language.
+	 */
+	public function test_master_language_term_reads_run_in_the_default_language_under_wpml_id_adjustment(): void {
+		$lang = (object) array( 'current' => 'de' );
+		add_filter( 'wpml_current_language', static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+		Filters\expectApplied( 'wpml_object_id' )->zeroOrMoreTimes()->andReturnUsing(
+			static fn ( $id ) => 123 === (int) $id ? 100 : $id
+		);
+		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
+			static function ( $to ) use ( $lang ) {
+				$lang->current = $to;
+			}
+		);
+
+		Functions\when( 'wc_get_product' )->alias(
+			static fn ( $id ) => 100 === (int) $id
+				? new \WC_Product(
+					array(
+						'id'    => 100,
+						'title' => 'Master Product',
+					)
+				)
+				: null
+		);
+		Functions\when( 'wp_get_post_terms' )->alias(
+			static function ( $product_id, $taxonomy ) use ( $lang ) {
+				$prefix = 'en' === $lang->current ? 'Master' : 'Translated';
+				if ( 'product_brand' === $taxonomy ) {
+					return array( (object) array( 'name' => $prefix . ' Brand' ) ); // phpcs:ignore
+				}
+				return array( (object) array( 'name' => $prefix . ' Cat', 'term_id' => 5 ) ); // phpcs:ignore
+			}
+		);
+
+		$item = $this->make_product_data(
+			array(
+				GTM4WP_OPTION_INTEGRATE_WCMASTERLANGUAGE   => true,
+				GTM4WP_OPTION_INTEGRATE_WCEECBRANDTAXONOMY => 'product_brand',
+			)
+		)->process_product( $this->make_product(), array(), 'productdetail' );
+
+		$this->assertSame( 'Master Cat', $item['item_category'] );
+		$this->assertSame( 'Master Brand', $item['item_brand'] );
+		$this->assertSame( 'de', $lang->current, 'The page language must be restored.' );
+	}
+
+	/**
 	 * The documented gtm4wp_master_language_post_id filter alone drives the
 	 * resolution with no WPML/Polylang. Own process: a leaked pll_* stub would
 	 * make DefaultLanguage::is_active() true and hide a restored gate (TS-16).

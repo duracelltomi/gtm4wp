@@ -2569,6 +2569,87 @@ final class PageVariablesModuleTest extends TestCase {
 	}
 
 	/**
+	 * WPML's "Adjust IDs for multilingual functionality" rewrites a term read to
+	 * the current language, so reading the default-language term on a German
+	 * page returns the German term (reported by the WPML team, U212). The read
+	 * must run with WPML switched to the default language, then switch back.
+	 * get_term() here models that adjustment; the older stub returned the master
+	 * term in every language and hid the defect (UC-3).
+	 */
+	public function test_master_language_term_reads_run_in_the_default_language_under_wpml_id_adjustment(): void {
+		$this->stub_master_language_singular();
+		$lang = $this->model_wpml_id_adjustment( 'de' );
+
+		$options = $this->master_language_options( true ) + array( GTM4WP_OPTION_INCLUDE_PRIMARYCATEGORY => true );
+		Functions\when( 'has_term' )->justReturn( true );
+		Functions\when( 'get_post_meta' )->alias(
+			static fn ( $id, $key ) => '_yoast_wpseo_primary_category' === $key ? '30' : ''
+		);
+
+		$data_layer = $this->make_module( $options )->add_datalayer_data( array() );
+
+		$this->assertSame( array( 'cat-master' ), $data_layer['pageCategory'] );
+		$this->assertSame( array( 'tag-master' ), $data_layer['pageAttributes'] );
+		$this->assertSame( 'cat-master', $data_layer['pagePrimaryCategory'] );
+		$this->assertSame( 'de', $lang->current, 'The page language must be restored after every read.' );
+	}
+
+	/**
+	 * Models WPML on a non-default-language page: the current language is
+	 * switchable through wpml_switch_language, and get_term() returns a master
+	 * term (3 or 5) as its current-language translation unless WPML is switched
+	 * to 'en'.
+	 *
+	 * @param string $page_language The language of the page.
+	 * @return object{current: string}
+	 */
+	private function model_wpml_id_adjustment( string $page_language ): object {
+		$lang = (object) array( 'current' => $page_language );
+
+		add_filter( 'wpml_current_language', static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+		Filters\expectApplied( 'wpml_object_id' )->zeroOrMoreTimes()->andReturnUsing(
+			static function ( $id ) {
+				$map = array(
+					42 => 8,
+					30 => 3,
+					55 => 5,
+				);
+				return $map[ (int) $id ] ?? $id;
+			}
+		);
+		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
+			static function ( $to ) use ( $lang ) {
+				$lang->current = $to;
+			}
+		);
+
+		$terms = array(
+			3 => array( 'cat-master', 'cat-current' ),
+			5 => array( 'tag-master', 'tag-current' ),
+		);
+		Functions\when( 'get_term' )->alias(
+			static function ( $id ) use ( $lang, $terms ) {
+				if ( ! isset( $terms[ (int) $id ] ) ) {
+					return null;
+				}
+				$slug = 'en' === $lang->current ? $terms[ (int) $id ][0] : $terms[ (int) $id ][1];
+
+				return new \WP_Term(
+					array(
+						'term_id' => (int) $id,
+						'slug'    => $slug,
+						'name'    => $slug,
+					)
+				);
+			}
+		);
+
+		return $lang;
+	}
+
+	/**
 	 * The primary category (Yoast/Rank Math or first assigned) is resolved to
 	 * the default language too when the master-language option is on (issue #145
 	 * broadening). WPML here maps the current primary term 30 to master term 3.

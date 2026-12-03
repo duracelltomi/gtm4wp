@@ -467,6 +467,57 @@ final class DownloadDataTest extends TestCase {
 	}
 
 	/**
+	 * Same as the WooCommerce case (U212): WPML returns the master download's
+	 * terms in the page language unless the read runs in the default language.
+	 * wp_get_post_terms() here models that adjustment.
+	 */
+	public function test_master_language_term_reads_run_in_the_default_language_under_wpml_id_adjustment(): void {
+		$lang = (object) array( 'current' => 'de' );
+		add_filter( 'wpml_current_language', static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+		Filters\expectApplied( 'wpml_object_id' )->zeroOrMoreTimes()->andReturnUsing(
+			static fn ( $id ) => 55 === (int) $id ? 100 : $id
+		);
+		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
+			static function ( $to ) use ( $lang ) {
+				$lang->current = $to;
+			}
+		);
+		Functions\when( 'edd_get_download' )->alias(
+			static fn ( $id ) => 100 === (int) $id
+				? new \EDD_Download(
+					array(
+						'id'    => 100,
+						'name'  => 'Master eBook',
+						'price' => 9.99,
+					)
+				)
+				: null
+		);
+		Functions\when( 'wp_get_post_terms' )->alias(
+			static function ( $id, $taxonomy ) use ( $lang ) {
+				$prefix = 'en' === $lang->current ? 'Master' : 'Translated';
+				if ( 'download_tag' === $taxonomy ) {
+					return array( (object) array( 'name' => $prefix . ' Brand' ) ); // phpcs:ignore
+				}
+				return array( (object) array( 'name' => $prefix . ' Cat', 'term_id' => 5 ) ); // phpcs:ignore
+			}
+		);
+
+		$item = $this->make_download_data(
+			array(
+				GTM4WP_OPTION_INTEGRATE_EDDMASTERLANGUAGE => true,
+				GTM4WP_OPTION_INTEGRATE_EDDBRANDTAXONOMY  => 'download_tag',
+			)
+		)->process_download( $this->make_download(), array(), 'productdetail' );
+
+		$this->assertSame( 'Master Cat', $item['item_category'] );
+		$this->assertSame( 'Master Brand', $item['item_brand'] );
+		$this->assertSame( 'de', $lang->current, 'The page language must be restored.' );
+	}
+
+	/**
 	 * The documented gtm4wp_master_language_post_id filter alone drives the
 	 * resolution with no WPML/Polylang. Own process: a leaked pll_* stub would
 	 * make DefaultLanguage::is_active() true and hide a restored gate (TS-16).

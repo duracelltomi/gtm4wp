@@ -223,6 +223,78 @@ final class DefaultLanguageTest extends TestCase {
 	 * @param array<int, int> $map Current-language id => default-language id.
 	 * @return void
 	 */
+	public function test_read_in_default_language_switches_wpml_for_the_read_and_back(): void {
+		$lang = $this->model_wpml_language( 'es' );
+
+		$seen = DefaultLanguage::read_in_default_language(
+			static function () use ( $lang ) {
+				return $lang->current;
+			}
+		);
+
+		$this->assertSame( 'en', $seen, 'The read must run in the default language.' );
+		$this->assertSame( 'es', $lang->current, 'The page language must be restored.' );
+		$this->assertSame( array( 'en', 'es' ), $lang->switches );
+	}
+
+	public function test_read_in_default_language_restores_the_language_when_the_read_throws(): void {
+		$lang = $this->model_wpml_language( 'es' );
+
+		try {
+			DefaultLanguage::read_in_default_language(
+				static function () {
+					throw new \RuntimeException( 'read failed' );
+				}
+			);
+			$this->fail( 'The exception must reach the caller.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'read failed', $e->getMessage() );
+		}
+
+		$this->assertSame( 'es', $lang->current );
+	}
+
+	public function test_read_in_default_language_does_not_switch_on_a_default_language_page(): void {
+		$lang = $this->model_wpml_language( 'en' );
+
+		$this->assertSame( 'value', DefaultLanguage::read_in_default_language( static fn () => 'value' ) );
+		$this->assertSame( array(), $lang->switches );
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_read_in_default_language_only_runs_the_read_without_wpml(): void {
+		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->never();
+
+		$this->assertSame( 7, DefaultLanguage::read_in_default_language( static fn () => 7 ) );
+	}
+
+	/**
+	 * Models WPML's current language: the current/default filters and the
+	 * wpml_switch_language action share one mutable state.
+	 *
+	 * @param string $current Language of the page.
+	 * @return object{current: string, switches: string[]}
+	 */
+	private function model_wpml_language( string $current ): object {
+		$lang = (object) array(
+			'current'  => $current,
+			'switches' => array(),
+		);
+
+		add_filter( 'wpml_current_language', static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
+		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
+			static function ( $to ) use ( $lang ) {
+				$lang->switches[] = $to;
+				$lang->current    = $to;
+			}
+		);
+
+		return $lang;
+	}
+
 	private function activate_wpml( array $map ): void {
 		add_filter( 'wpml_current_language', static fn () => 'de' );
 		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );

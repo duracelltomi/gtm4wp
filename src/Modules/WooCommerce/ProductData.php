@@ -204,11 +204,16 @@ final class ProductData {
 			}
 		}
 
-		if ( $is_variation ) {
-			$product_cat = Helpers::get_product_category( $data_parent_id, $use_full_category_path );
-		} else {
-			$product_cat = Helpers::get_product_category( $data_product_id, $use_full_category_path );
-		}
+		// Term reads of the default-language product run in that language (WPML, U212).
+		$master_terms      = true === $this->options->get( GTM4WP_OPTION_INTEGRATE_WCMASTERLANGUAGE );
+		$category_id       = $is_variation ? $data_parent_id : $data_product_id;
+		$product_cat       = $master_terms
+			? DefaultLanguage::read_in_default_language(
+				static function () use ( $category_id, $use_full_category_path ) {
+					return Helpers::get_product_category( $category_id, $use_full_category_path );
+				}
+			)
+			: Helpers::get_product_category( $category_id, $use_full_category_path );
 		$product_cat_parts = explode( '/', $product_cat );
 
 		$remarketing_id = $data_product_id;
@@ -266,7 +271,13 @@ final class ProductData {
 				$product_id_to_query = $data_product_id;
 			}
 
-			$_temp_productdata['item_brand'] = Helpers::get_product_term( $product_id_to_query, $brand_taxonomy );
+			$_temp_productdata['item_brand'] = $master_terms
+				? DefaultLanguage::read_in_default_language(
+					static function () use ( $product_id_to_query, $brand_taxonomy ) {
+						return Helpers::get_product_term( $product_id_to_query, $brand_taxonomy );
+					}
+				)
+				: Helpers::get_product_term( $product_id_to_query, $brand_taxonomy );
 		}
 
 		if ( $is_variation ) {
