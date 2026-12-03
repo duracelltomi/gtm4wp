@@ -304,6 +304,35 @@ final class VisitorDataModule extends AbstractModule {
 	}
 
 	/**
+	 * Registers the logout handler on every request path, not only the frontend
+	 * one: a logout can also run from an admin or AJAX request. Self-gated.
+	 *
+	 * @param Options $options The plugin options service.
+	 * @return void
+	 */
+	public static function register_logout_hook( Options $options ): void {
+		if ( self::is_enabled( $options ) ) {
+			add_action( 'wp_logout', array( self::class, 'expire_login_gate_on_logout' ) );
+		}
+	}
+
+	/**
+	 * Expires the login gate cookie when the user logs out, so a logout that
+	 * lands on a cached page cannot leave the gate set for the next user of the
+	 * same browser tab (#404). Hooked to wp_logout.
+	 *
+	 * @return void
+	 */
+	public static function expire_login_gate_on_logout(): void {
+		if ( headers_sent() || ! isset( $_COOKIE[ self::LOGIN_GATE_COOKIE ] ) ) {
+			return;
+		}
+
+		self::set_gate_cookie( self::LOGIN_GATE_COOKIE, '', time() - DAY_IN_SECONDS );
+		unset( $_COOKIE[ self::LOGIN_GATE_COOKIE ] );
+	}
+
+	/**
 	 * The opaque, stable-per-session value of the login gate cookie: wp_hash() of
 	 * user id + session token, so a re-login triggers a re-fetch and the value
 	 * cannot authenticate.

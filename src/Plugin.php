@@ -97,6 +97,9 @@ final class Plugin {
 		Modules\EasyDigitalDownloads\ReliablePurchase::register_flag_hooks( $this->options );
 		Modules\GoogleDataManager\CaptureHooks::register_for( $this->options );
 
+		// A logout can run on any request path; self-gated (#404).
+		Modules\VisitorData\VisitorDataModule::register_logout_hook( $this->options );
+
 		// REST routes must exist on REST requests, where is_admin() is false.
 		// RestCors is registered here unconditionally on purpose: it withdraws
 		// core's reflected cross-origin grant for the WHOLE gtm4wp/v2 namespace,
