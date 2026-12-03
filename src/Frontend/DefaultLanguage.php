@@ -78,6 +78,38 @@ final class DefaultLanguage {
 	}
 
 	/**
+	 * Runs a term read with WPML switched to the default language, then switches
+	 * back. WPML's "Adjust IDs for multilingual functionality" rewrites term
+	 * reads to the current language, so a default-language term id read on a
+	 * translated page returns the translated term (reported by the WPML team,
+	 * U212). Only WPML is switched; nothing like it was reported for Polylang.
+	 *
+	 * @template T
+	 * @param callable(): T $read The read to run.
+	 * @return T What the read returned.
+	 */
+	public static function read_in_default_language( callable $read ) {
+		if ( ! has_filter( 'wpml_current_language' ) ) {
+			return $read();
+		}
+
+		$current = apply_filters( 'wpml_current_language', null );
+		$default = apply_filters( 'wpml_default_language', null );
+
+		if ( ! is_string( $current ) || ! is_string( $default ) || '' === $default || $current === $default ) {
+			return $read();
+		}
+
+		do_action( 'wpml_switch_language', $default );
+
+		try {
+			return $read();
+		} finally {
+			do_action( 'wpml_switch_language', $current );
+		}
+	}
+
+	/**
 	 * Shared WPML/Polylang resolution for a post or term id: wpml_object_id (the
 	 * `true` argument returns the original id without a translation) or
 	 * pll_get_post()/pll_get_term() (0 without one). Filterable.

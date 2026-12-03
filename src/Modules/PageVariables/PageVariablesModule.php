@@ -893,11 +893,17 @@ final class PageVariablesModule extends AbstractModule {
 		$primary_category_id = (int) apply_filters( 'gtm4wp_primary_category_term_id', $primary_category_id, get_the_ID() );
 
 		if ( $primary_category_id > 0 ) {
+			$primary_category_term = null;
 			if ( $this->master_language() ) {
-				$primary_category_id = DefaultLanguage::term_id( $primary_category_id, 'category' );
+				$primary_category_id   = DefaultLanguage::term_id( $primary_category_id, 'category' );
+				$primary_category_term = DefaultLanguage::read_in_default_language(
+					static function () use ( $primary_category_id ) {
+						return get_term( $primary_category_id );
+					}
+				);
+			} else {
+				$primary_category_term = get_term( $primary_category_id );
 			}
-
-			$primary_category_term = get_term( $primary_category_id );
 			if ( $primary_category_term instanceof \WP_Term ) {
 				$data_layer['pagePrimaryCategory']     = $primary_category_term->slug;
 				$data_layer['pagePrimaryCategoryName'] = EcommerceHelpers::decode_term_name( (string) $primary_category_term->name );
@@ -1431,7 +1437,11 @@ final class PageVariablesModule extends AbstractModule {
 	private function localized_term_field( int $term_id, string $taxonomy, string $field, string $fallback ): string {
 		$master_term_id = DefaultLanguage::term_id( $term_id, $taxonomy );
 		if ( $master_term_id > 0 && $master_term_id !== $term_id ) {
-			$master_term = get_term( $master_term_id, $taxonomy );
+			$master_term = DefaultLanguage::read_in_default_language(
+				static function () use ( $master_term_id, $taxonomy ) {
+					return get_term( $master_term_id, $taxonomy );
+				}
+			);
 			if ( $master_term instanceof \WP_Term ) {
 				return (string) ( 'name' === $field ? $master_term->name : $master_term->slug );
 			}

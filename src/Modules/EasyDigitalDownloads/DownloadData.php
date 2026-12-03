@@ -171,7 +171,15 @@ final class DownloadData {
 			$remarketing_id = $download_sku;
 		}
 
-		$download_cat       = Helpers::get_product_category( $data_download_id, $use_full_category_path, self::CATEGORY_TAXONOMY );
+		// Term reads of the default-language download run in that language (WPML, U212).
+		$master_terms       = true === $this->options->get( GTM4WP_OPTION_INTEGRATE_EDDMASTERLANGUAGE );
+		$download_cat       = $master_terms
+			? DefaultLanguage::read_in_default_language(
+				static function () use ( $data_download_id, $use_full_category_path ) {
+					return Helpers::get_product_category( $data_download_id, $use_full_category_path, self::CATEGORY_TAXONOMY );
+				}
+			)
+			: Helpers::get_product_category( $data_download_id, $use_full_category_path, self::CATEGORY_TAXONOMY );
 		$download_cat_parts = explode( '/', $download_cat );
 
 		if ( array_key_exists( 'price', $additional_product_attributes ) ) {
@@ -218,7 +226,13 @@ final class DownloadData {
 
 		$brand_taxonomy = (string) $this->options->get( GTM4WP_OPTION_INTEGRATE_EDDBRANDTAXONOMY );
 		if ( '' !== $brand_taxonomy ) {
-			$_temp_productdata['item_brand'] = Helpers::get_product_term( $data_download_id, $brand_taxonomy );
+			$_temp_productdata['item_brand'] = $master_terms
+				? DefaultLanguage::read_in_default_language(
+					static function () use ( $data_download_id, $brand_taxonomy ) {
+						return Helpers::get_product_term( $data_download_id, $brand_taxonomy );
+					}
+				)
+				: Helpers::get_product_term( $data_download_id, $brand_taxonomy );
 		}
 
 		$_temp_productdata = array_merge( $_temp_productdata, $additional_product_attributes );
