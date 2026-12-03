@@ -184,6 +184,9 @@ final class IncompletePackageTest extends TestCase {
 			'a module file'                         => array( array( 'src/Modules/Amp/AmpModule.php' ) ),
 			'the plugin core'                       => array( array( 'src/Plugin.php' ) ),
 			'the module registry'                   => array( array( 'src/Module/Registry.php' ) ),
+			'the autoloader'                        => array( array( 'src/Autoloader.php' ) ),
+			'the 1.x constants'                     => array( array( 'compat/constants.php' ) ),
+			'the 1.x functions'                     => array( array( 'compat/functions.php' ) ),
 		);
 	}
 
@@ -284,5 +287,34 @@ final class IncompletePackageTest extends TestCase {
 		$this->assertStringContainsString( 'reached-end', $result['output'], $result['output'] );
 		$this->assertStringContainsString( 'complete', $result['output'] );
 		$this->assertStringNotContainsString( 'incomplete', $result['output'] );
+	}
+
+	/**
+	 * Files the boot loads before the autoloader is registered.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function files_loaded_before_the_autoloader(): array {
+		return array(
+			'the autoloader'    => array( 'src/Autoloader.php' ),
+			'the 1.x constants' => array( 'compat/constants.php' ),
+		);
+	}
+
+	/**
+	 * A missing file that is not a class is named as a file, not as the classes
+	 * an unregistered autoloader would make look absent (#702).
+	 *
+	 * @param string $missing_file The file left out of the copy.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'files_loaded_before_the_autoloader' )]
+	public function test_site_health_names_a_missing_file_not_the_classes_it_hides( string $missing_file ): void {
+		$this->copy_plugin_without( array( $missing_file ) );
+
+		$result = $this->run_copy( "echo gtm4wp_incomplete_package_site_health_test()['description'];" );
+
+		$this->assertStringContainsString( 'reached-end', $result['output'], $result['output'] );
+		$this->assertStringContainsString( $missing_file, $result['output'] );
+		$this->assertStringNotContainsString( 'GTM4WP\\Plugin', $result['output'], 'The core class is on disk.' );
 	}
 }

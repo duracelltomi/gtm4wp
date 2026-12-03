@@ -64,13 +64,40 @@ if (
 	return;
 }
 
+// The two files loaded here are not classes, so the class check below cannot see
+// them; without either the plugin stays inactive with the same notice (#702).
+if ( ! is_file( GTM4WP_PATH . 'src/Autoloader.php' ) || ! is_file( GTM4WP_PATH . 'compat/constants.php' ) ) {
+	add_action( 'admin_notices', 'gtm4wp_incomplete_package_notice' );
+	add_action( 'network_admin_notices', 'gtm4wp_incomplete_package_notice' );
+	add_filter( 'site_status_tests', 'gtm4wp_add_incomplete_package_test' );
+	return;
+}
+
 require_once GTM4WP_PATH . 'src/Autoloader.php';
 \GTM4WP\Autoloader::register();
 
 require_once GTM4WP_PATH . 'compat/constants.php';
 
 /**
- * The classes the boot needs that cannot be loaded. Checked before anything
+ * The plugin files the boot loads directly, not through the autoloader, that are
+ * missing (#702): the autoloader, the 1.x constants and the 1.x functions.
+ *
+ * @return string[] Paths relative to the plugin folder.
+ */
+function gtm4wp_missing_files() {
+	$missing = array();
+
+	foreach ( array( 'src/Autoloader.php', 'compat/constants.php', 'compat/functions.php' ) as $required_file ) {
+		if ( ! is_file( GTM4WP_PATH . $required_file ) ) {
+			$missing[] = $required_file;
+		}
+	}
+
+	return $missing;
+}
+
+/**
+ * The files and classes the boot needs that are missing. Checked before anything
  * boots, since plugin core and modules reference each other directly: an
  * incomplete package or upload would otherwise stop every request with a fatal
  * (#488, #454). This code lives here because src/ is what may be missing.
@@ -78,7 +105,13 @@ require_once GTM4WP_PATH . 'compat/constants.php';
  * @return string[]
  */
 function gtm4wp_missing_classes() {
-	$missing = array();
+	$missing = gtm4wp_missing_files();
+
+	// Not registered (a file above was missing): every class would read as
+	// missing, so report the files only.
+	if ( ! class_exists( 'GTM4WP\Autoloader', false ) ) {
+		return $missing;
+	}
 
 	foreach ( array( 'GTM4WP\Plugin', 'GTM4WP\Module\Registry' ) as $required_class ) {
 		if ( ! class_exists( $required_class ) ) {
@@ -166,7 +199,7 @@ function gtm4wp_incomplete_package_site_health_test() {
 		),
 		'description' => '<p>' . esc_html( gtm4wp_incomplete_package_message() ) . '</p><p>' . esc_html(
 			sprintf(
-				/* translators: %s: comma separated list of PHP class names. */
+				/* translators: %s: comma separated list of missing plugin files and PHP class names. */
 				__( 'Missing: %s', 'duracelltomi-google-tag-manager' ),
 				implode( ', ', gtm4wp_missing_classes() )
 			)
