@@ -327,6 +327,7 @@ The full changelog of every version is on gtm4wp.com: https://gtm4wp.com/changel
 * Fixed: with WooCommerce or Easy Digital Downloads, every page stopped with a fatal error when another plugin's code on the `gtm4wp_add_global_vars_array` filter returned something other than an array. GTM4WP now starts from an empty list in that case.
 * Fixed: with Easy Digital Downloads, a cart page that reports the visitor's cart in `view_cart` now asks page caching plugins not to store it, like the purchase pages already do.
 * Fixed: the page that reports `gtm4wp.userLoggedIn` or `gtm4wp.userRegistered` now asks page caching plugins not to store it, so a cached copy cannot repeat the event for other visitors.
+* Fixed: with the cache-safe data layer on, logging out now removes the cookie that marks a logged-in visitor right away, so a logout that lands on a cached page no longer leaves it set for the next person using that browser.
 * Updated: tested with WooCommerce 11.3.0.
 
 = 2.1.1 =

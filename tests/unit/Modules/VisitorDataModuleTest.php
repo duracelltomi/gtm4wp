@@ -461,6 +461,63 @@ final class VisitorDataModuleTest extends TestCase {
 		$this->assertSame( 1, $this->nocache_calls, 'The clear branch marks its Set-Cookie response no-store.' );
 	}
 
+	/**
+	 * #404: a logout expires the gate cookie at once, so a logout redirect that
+	 * lands on a cached page cannot leave it set.
+	 */
+	public function test_logout_expires_the_login_gate_cookie(): void {
+		$this->arrange_gate( true );
+		$_COOKIE[ VisitorDataModule::LOGIN_GATE_COOKIE ] = 'gate-value';
+
+		VisitorDataModule::expire_login_gate_on_logout();
+
+		$this->assertCount( 1, $this->cookie_writes );
+		$this->assertSame( VisitorDataModule::LOGIN_GATE_COOKIE, $this->cookie_writes[0][0] );
+		$this->assertSame( '', $this->cookie_writes[0][1] );
+		$this->assertLessThan( time(), $this->cookie_writes[0][2]['expires'] );
+		$this->assertArrayNotHasKey( VisitorDataModule::LOGIN_GATE_COOKIE, $_COOKIE );
+	}
+
+	public function test_logout_without_a_gate_cookie_writes_nothing(): void {
+		$this->arrange_gate( true );
+		unset( $_COOKIE[ VisitorDataModule::LOGIN_GATE_COOKIE ] );
+
+		VisitorDataModule::expire_login_gate_on_logout();
+
+		$this->assertSame( array(), $this->cookie_writes );
+	}
+
+	public function test_logout_after_output_writes_nothing(): void {
+		$this->arrange_gate( true );
+		Functions\when( 'headers_sent' )->justReturn( true );
+		$_COOKIE[ VisitorDataModule::LOGIN_GATE_COOKIE ] = 'gate-value';
+
+		VisitorDataModule::expire_login_gate_on_logout();
+
+		$this->assertSame( array(), $this->cookie_writes );
+	}
+
+	public function test_the_logout_hook_follows_the_cache_safe_option(): void {
+		$on  = $this->make_module( array( GTM4WP_OPTION_CACHE_SAFE_DATALAYER => true ) );
+		$off = $this->make_module( array( GTM4WP_OPTION_CACHE_SAFE_DATALAYER => false ) );
+
+		VisitorDataModule::register_logout_hook( $this->read_options( $off ) );
+		$this->assertFalse( has_action( 'wp_logout', array( VisitorDataModule::class, 'expire_login_gate_on_logout' ) ) );
+
+		VisitorDataModule::register_logout_hook( $this->read_options( $on ) );
+		$this->assertNotFalse( has_action( 'wp_logout', array( VisitorDataModule::class, 'expire_login_gate_on_logout' ) ) );
+	}
+
+	/**
+	 * The options service a module was built with.
+	 *
+	 * @param VisitorDataModule $module The module.
+	 * @return \GTM4WP\Options\Options
+	 */
+	private function read_options( VisitorDataModule $module ) {
+		return ( new \ReflectionProperty( $module, 'options' ) )->getValue( $module );
+	}
+
 	public function test_login_gate_cookie_untouched_for_anonymous_visitor_without_it(): void {
 		// An anonymous visitor with no gate cookie: nothing is written, so a cached
 		// page stays cacheable (no Set-Cookie) and the visitor never fetches user data.
