@@ -36,6 +36,13 @@ use GTM4WP\Tests\unit\TestCase;
 final class UserEventsModuleTest extends TestCase {
 
 	/**
+	 * How often nocache_headers() was called.
+	 *
+	 * @var int
+	 */
+	private int $nocache_calls = 0;
+
+	/**
 	 * Captured setcookie() calls: each entry is
 	 * array( name, value, expires, path, domain, secure, httponly ).
 	 *
@@ -108,6 +115,11 @@ final class UserEventsModuleTest extends TestCase {
 					'position' => $position,
 				);
 				return true;
+			}
+		);
+		Functions\when( 'nocache_headers' )->alias(
+			function () {
+				++$this->nocache_calls;
 			}
 		);
 		Functions\when( 'setcookie' )->alias(
@@ -444,6 +456,8 @@ final class UserEventsModuleTest extends TestCase {
 		$this->assertFalse( $this->cookie_writes[0][5], 'An http home URL wins over is_ssl() on the login page.' );
 	}
 
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 	public function test_clear_event_cookies_expires_both_cookies_when_present(): void {
 		$_COOKIE['gtm4wp_user_logged_in']  = '1';
 		$_COOKIE['gtm4wp_user_registered'] = '1';
@@ -462,6 +476,8 @@ final class UserEventsModuleTest extends TestCase {
 		}
 	}
 
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 	public function test_clear_event_cookies_only_touches_the_cookie_that_is_present(): void {
 		$_COOKIE['gtm4wp_user_registered'] = '1';
 		unset( $_COOKIE['gtm4wp_user_logged_in'] );
@@ -493,6 +509,43 @@ final class UserEventsModuleTest extends TestCase {
 
 		$_SERVER = $server_backup;
 		$this->assertSame( array(), $this->cookie_writes );
+	}
+
+	/**
+	 * #405: the page that prints the event is kept out of page caches, so the
+	 * event is not replayed to later visitors. Own process: DONOTCACHEPAGE is a constant.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function event_cookies(): array {
+		return array(
+			'login'        => array( 'gtm4wp_user_logged_in' ),
+			'registration' => array( 'gtm4wp_user_registered' ),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'event_cookies' )]
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_a_page_that_prints_a_user_event_stays_out_of_page_caches( string $cookie ): void {
+		unset( $_COOKIE['gtm4wp_user_logged_in'], $_COOKIE['gtm4wp_user_registered'] );
+		$_COOKIE[ $cookie ] = '1';
+
+		$this->make_module()->clear_event_cookies();
+
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+		$this->assertSame( 1, $this->nocache_calls );
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_an_ordinary_page_stays_cacheable(): void {
+		unset( $_COOKIE['gtm4wp_user_logged_in'], $_COOKIE['gtm4wp_user_registered'] );
+
+		$this->make_module()->clear_event_cookies();
+
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+		$this->assertSame( 0, $this->nocache_calls );
 	}
 
 	public function test_clear_event_cookies_writes_nothing_without_the_cookies(): void {
