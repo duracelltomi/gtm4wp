@@ -582,6 +582,59 @@ final class EddPageDataLayerTest extends TestCase {
 	}
 
 	/**
+	 * #518: the cart page carries the visitor's own cart in its HTML, so it stays
+	 * out of output-buffer page caches. Separate process: DONOTCACHEPAGE is a constant.
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_a_cart_page_with_a_view_cart_stays_out_of_page_caches(): void {
+		$this->stub_cart_shortcode_page(
+			array(
+				array(
+					'id'       => 55,
+					'quantity' => 1,
+					'price'    => 9.99,
+					'tax'      => 0.0,
+					'discount' => 0.0,
+				),
+			)
+		);
+
+		$this->make_page_datalayer()->add_datalayer_data( array() );
+
+		$this->assertStringContainsString( '"event":"view_cart"', $this->inline_script_output( 'gtm4wp-additional-datalayer-pushes' ) );
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+	}
+
+	/**
+	 * #518 guard: an empty cart prints no cart, so the page stays cacheable.
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_an_empty_cart_page_stays_cacheable(): void {
+		$this->stub_cart_shortcode_page( array() );
+
+		$this->make_page_datalayer()->add_datalayer_data( array() );
+
+		$this->assertStringNotContainsString( '"event":"view_cart"', $this->inline_script_output( 'gtm4wp-additional-datalayer-pushes' ) );
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+	}
+
+	/**
+	 * Stubs a page carrying the [download_cart] shortcode with the given cart lines.
+	 *
+	 * @param array<int, array<string, mixed>> $lines EDD cart content details.
+	 */
+	private function stub_cart_shortcode_page( array $lines ): void {
+		Functions\when( 'is_singular' )->alias( static fn ( $type = '' ) => '' === $type );
+		Functions\when( 'get_post' )->justReturn( $this->make_post_with_content( '[download_cart]' ) );
+		Functions\when( 'has_shortcode' )->alias(
+			static fn ( $content, $shortcode ) => str_contains( (string) $content, '[' . $shortcode . ']' )
+		);
+		Functions\when( 'edd_get_cart_content_details' )->justReturn( $lines );
+	}
+
+	/**
 	 * #515: a site filter returning a non-numeric price must not fatal the cart
 	 * page; the line counts as 0.
 	 */
