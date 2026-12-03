@@ -1169,10 +1169,10 @@ Snapshots clean, HEAD unchanged.
 
 | # | Sev | Status | Actor | Where | Summary |
 |---|---|---|---|---|---|
-| 701 | Medium | open (unreleased code; fix before 2.1.2) | — | `src/Frontend/DefaultLanguage.php` | The WPML language is restored by name, which WPML 5.0+ treats as a new scope |
-| 702 | Low | open | — | main plugin file, `src/Frontend/Frontend.php` | The #488 guard does not cover the autoloader, `compat/constants.php` or `compat/functions.php` |
-| 703 | Low | open | — | `WooCommerceModule`, `EasyDigitalDownloadsModule` `add_global_vars()` | A non-array from an earlier callback of the global-vars filter stops every page |
-| 704 | Low (upkeep) | open | — | `HelpersTest` | A test comment states a recovery that does not happen under the cache-safe data layer |
+| 701 | Medium | fixed (R61 fix session: closed with null, stack test model; 2.1 `3a991e1`, master `0123f49`) | — | `src/Frontend/DefaultLanguage.php` | The WPML language is restored by name, which WPML 5.0+ treats as a new scope |
+| 702 | Low | fixed (R61 fix session: file checks before the requires, compat/functions.php covered; 2.1 `7806fad`) | — | main plugin file, `src/Frontend/Frontend.php` | The #488 guard does not cover the autoloader, `compat/constants.php` or `compat/functions.php` |
+| 703 | Low | fixed (R61 fix session: non-array guard in both modules; 2.1 `017efd8`) | — | `WooCommerceModule`, `EasyDigitalDownloadsModule` `add_global_vars()` | A non-array from an earlier callback of the global-vars filter stops every page |
+| 704 | Low (upkeep) | fixed (2.1 `24211f9`) | — | `HelpersTest` | A test comment states a recovery that does not happen under the cache-safe data layer |
 
 ### Report 60 (scoped): `.security/code-review-report-2026-11-17-2017.md`
 
@@ -1197,7 +1197,7 @@ base for the next review stays `6b1a97b`.**
 
 | # | Sev | Status | Actor | Where | Summary |
 |---|---|---|---|---|---|
-| 697 | Low | open (R61: mechanism confirmed, reach narrowed to block themes or unbuffered classic themes; fix needs design, not 2.1.2) | — | `src/Modules/WooCommerce/ProductData.php`, `src/Ecommerce/Helpers.php` | Reliable purchase tracking may not recover a still-pending order under the cache-safe data layer on some servers |
+| 697 | Low | fixed (R61 fix session: cookie set at template_redirect on order received views, design verified first; funnel pages that only fire woocommerce_thankyou need the custom page setting; 2.1 `b778904`) | — | `src/Modules/WooCommerce/ProductData.php`, `src/Ecommerce/Helpers.php` | Reliable purchase tracking may not recover a still-pending order under the cache-safe data layer on some servers |
 
 ### Report 59: `.security/code-review-report-2026-11-04-1330.md`
 
@@ -1539,7 +1539,7 @@ production change):** PHP 3464 / 19177, `phpcs` 0. Detail for every open item st
 | 515 | Low | fixed (R53 fix session, with #415: `Helpers::line_value()`) | site code | EDD cart value | #415 sibling |
 | 516 | Low | fixed (R53 fix session, with #417: the cart filter on checkout rows, same row shape and arguments as the cart surface) | — | EDD checkout rows | #417 sibling |
 | 517 | Low | fixed (R53 fix session: description) — R54: the description still omits fields (#543) | — | EDD `AdminSchema` | Description promises a value not emitted |
-| 518 | Low | open (unverified) | A0 | EDD cart page | Possible cache-related exposure; detail in the local report |
+| 518 | Low | fixed (R61 fix session: DONOTCACHEPAGE when view_cart is emitted; 2.1 `a670b8f`) | A0 | EDD cart page | Possible cache-related exposure; detail in the local report |
 | 519 | Low | fixed (R53 fix session, maintainer decision: product surfaces on the purchase basis at the store-base rate, tax rounded like the cart; design verified, U189) — R54: rounding differs from the cart on EDD 3.3.6+ for some currencies (#533) | — | EDD `DownloadData` | Price basis differs between surfaces |
 | 520 | Low | fixed in part (R53 fix session: unread property, forward-only wrapper, duplicated session lookup; the two public-but-internal methods and `process_download()` length left) | — | EDD module | Dead code / duplication |
 | 521 | Low | open | — | EDD page fallback / `VisitorCart` | Per-page work |
@@ -1624,8 +1624,8 @@ ledger commit on `master`.
 | 401 | Low | open (maintainer decision) | A0 | `PageVariablesModule` post terms (both, 1.x) | Non-public taxonomies are included in the post terms |
 | 402 | Low | fixed (R50 second fix session, both branches: fails closed) | A0 | CF7 tracker JS (both) | A missing inline config falls back to the widest input setting rather than failing closed |
 | 403 | Low | open (needs design) | A1 | WC cart-fragment carrier (both) | Cached customer data can be restored for the next user of the same tab |
-| 404 | Low | open | A1 | VisitorData login gate (both) | The login gate cookie can outlive a logout that lands on a cached page |
-| 405 | Low | open (reach unverified) | — | `UserEventsModule` (both) | The registration event response carries no no-cache signal (#44 sibling) |
+| 404 | Low | fixed (R61 fix session: static wp_logout hook expires the gate cookie; auth-cookie expiry stays uncovered; 2.1 `14a7159`) | A1 | VisitorData login gate (both) | The login gate cookie can outlive a logout that lands on a cached page |
+| 405 | Low | fixed (R61 fix session: DONOTCACHEPAGE + nocache_headers when an event cookie is consumed; 2.1 `826ac41`) | — | `UserEventsModule` (both) | The registration event response carries no no-cache signal (#44 sibling) |
 | 406 | Low | open (product decision) | A0 | `ProductData` stock level (both, 1.x) | Exact stock quantity is emitted regardless of the store's stock display setting |
 | 407 | Low | fixed (R53 fix session, with #522: no view_item before the password) | A0 | WC product page (both) | Protected products: product view data is not checked against the password |
 | 408 | Low | open | — | `VisitorIp::get()` (both) | Falls back to the trusted proxy's own address when no client address could be read |
