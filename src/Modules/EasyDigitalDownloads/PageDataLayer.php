@@ -406,6 +406,9 @@ final class PageDataLayer {
 		$cart = $this->build_cart_items( 'cart' );
 
 		if ( count( $cart['items'] ) > 0 ) {
+			// The visitor's own cart goes into this page's HTML (#518).
+			EcommerceHelpers::keep_out_of_page_caches();
+
 			$this->datalayer->queue_push(
 				'view_cart',
 				array(
