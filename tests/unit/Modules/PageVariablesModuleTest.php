@@ -7,6 +7,7 @@
 
 namespace GTM4WP\Tests\unit\Modules;
 
+use GTM4WP\Tests\unit\WpmlScopeModel;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use GTM4WP\Modules\PageVariables\PageVariablesModule;
@@ -2591,7 +2592,8 @@ final class PageVariablesModuleTest extends TestCase {
 		$this->assertSame( array( 'cat-master' ), $data_layer['pageCategory'] );
 		$this->assertSame( array( 'tag-master' ), $data_layer['pageAttributes'] );
 		$this->assertSame( 'cat-master', $data_layer['pagePrimaryCategory'] );
-		$this->assertSame( 'de', $lang->current, 'The page language must be restored after every read.' );
+		$this->assertSame( 'de', $lang->current(), 'The page language must be restored after every read.' );
+		$this->assertSame( array(), $lang->stack, 'Every scope must be closed (#701).' );
 	}
 
 	/**
@@ -2601,14 +2603,10 @@ final class PageVariablesModuleTest extends TestCase {
 	 * to 'en'.
 	 *
 	 * @param string $page_language The language of the page.
-	 * @return object{current: string}
+	 * @return WpmlScopeModel
 	 */
-	private function model_wpml_id_adjustment( string $page_language ): object {
-		$lang = (object) array( 'current' => $page_language );
-
-		add_filter( 'wpml_current_language', static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+	private function model_wpml_id_adjustment( string $page_language ): WpmlScopeModel {
+		$lang = new WpmlScopeModel( $page_language );
 		Filters\expectApplied( 'wpml_object_id' )->zeroOrMoreTimes()->andReturnUsing(
 			static function ( $id ) {
 				$map = array(
@@ -2617,11 +2615,6 @@ final class PageVariablesModuleTest extends TestCase {
 					55 => 5,
 				);
 				return $map[ (int) $id ] ?? $id;
-			}
-		);
-		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
-			static function ( $to ) use ( $lang ) {
-				$lang->current = $to;
 			}
 		);
 
@@ -2634,7 +2627,7 @@ final class PageVariablesModuleTest extends TestCase {
 				if ( ! isset( $terms[ (int) $id ] ) ) {
 					return null;
 				}
-				$slug = 'en' === $lang->current ? $terms[ (int) $id ][0] : $terms[ (int) $id ][1];
+				$slug = 'en' === $lang->current() ? $terms[ (int) $id ][0] : $terms[ (int) $id ][1];
 
 				return new \WP_Term(
 					array(

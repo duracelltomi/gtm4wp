@@ -11,6 +11,7 @@ use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use GTM4WP\Frontend\DefaultLanguage;
 use GTM4WP\Tests\unit\TestCase;
+use GTM4WP\Tests\unit\WpmlScopeModel;
 
 /**
  * Covers the WPML/Polylang resolution shared by the master-language data layer
@@ -224,21 +225,32 @@ final class DefaultLanguageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_read_in_default_language_switches_wpml_for_the_read_and_back(): void {
-		$lang = $this->model_wpml_language( 'es' );
+		$wpml = new WpmlScopeModel( 'es' );
 
-		$seen = DefaultLanguage::read_in_default_language(
-			static function () use ( $lang ) {
-				return $lang->current;
-			}
-		);
+		$seen = DefaultLanguage::read_in_default_language( static fn () => $wpml->current() );
 
 		$this->assertSame( 'en', $seen, 'The read must run in the default language.' );
-		$this->assertSame( 'es', $lang->current, 'The page language must be restored.' );
-		$this->assertSame( array( 'en', 'es' ), $lang->switches );
+		$this->assertSame( 'es', $wpml->current(), 'The page language must be restored.' );
+		$this->assertSame( array(), $wpml->stack, 'The scope must be closed, not shadowed by a second one (#701).' );
+		$this->assertSame( array( 'en', null ), $wpml->switches );
 	}
 
-	public function test_read_in_default_language_restores_the_language_when_the_read_throws(): void {
-		$lang = $this->model_wpml_language( 'es' );
+	public function test_read_in_default_language_leaves_an_outer_scope_open(): void {
+		// Code around the read (an email, a REST request) has its own scope; the
+		// read must close only the scope it opened.
+		$wpml = new WpmlScopeModel( 'de' );
+		do_action( 'wpml_switch_language', 'fr' );
+
+		DefaultLanguage::read_in_default_language( static fn () => null );
+
+		$this->assertSame( 'fr', $wpml->current() );
+		do_action( 'wpml_switch_language', null );
+		$this->assertSame( 'de', $wpml->current() );
+		$this->assertSame( array(), $wpml->stack );
+	}
+
+	public function test_read_in_default_language_closes_the_scope_when_the_read_throws(): void {
+		$wpml = new WpmlScopeModel( 'es' );
 
 		try {
 			DefaultLanguage::read_in_default_language(
@@ -251,14 +263,15 @@ final class DefaultLanguageTest extends TestCase {
 			$this->assertSame( 'read failed', $e->getMessage() );
 		}
 
-		$this->assertSame( 'es', $lang->current );
+		$this->assertSame( array(), $wpml->stack );
+		$this->assertSame( 'es', $wpml->current() );
 	}
 
 	public function test_read_in_default_language_does_not_switch_on_a_default_language_page(): void {
-		$lang = $this->model_wpml_language( 'en' );
+		$wpml = new WpmlScopeModel( 'en' );
 
 		$this->assertSame( 'value', DefaultLanguage::read_in_default_language( static fn () => 'value' ) );
-		$this->assertSame( array(), $lang->switches );
+		$this->assertSame( array(), $wpml->switches );
 	}
 
 	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
@@ -267,32 +280,6 @@ final class DefaultLanguageTest extends TestCase {
 		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->never();
 
 		$this->assertSame( 7, DefaultLanguage::read_in_default_language( static fn () => 7 ) );
-	}
-
-	/**
-	 * Models WPML's current language: the current/default filters and the
-	 * wpml_switch_language action share one mutable state.
-	 *
-	 * @param string $current Language of the page.
-	 * @return object{current: string, switches: string[]}
-	 */
-	private function model_wpml_language( string $current ): object {
-		$lang = (object) array(
-			'current'  => $current,
-			'switches' => array(),
-		);
-
-		add_filter( 'wpml_current_language', static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
-		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
-			static function ( $to ) use ( $lang ) {
-				$lang->switches[] = $to;
-				$lang->current    = $to;
-			}
-		);
-
-		return $lang;
 	}
 
 	private function activate_wpml( array $map ): void {
