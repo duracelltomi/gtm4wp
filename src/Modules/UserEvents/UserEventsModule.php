@@ -164,6 +164,13 @@ final class UserEventsModule extends AbstractModule {
 			return;
 		}
 
+		// This page prints the event in its footer, so no page cache may store it
+		// and replay it to the next visitor (#405, as #44 did for the cart).
+		if ( array_key_exists( 'gtm4wp_user_logged_in', $_COOKIE ) || array_key_exists( 'gtm4wp_user_registered', $_COOKIE ) ) {
+			\GTM4WP\Ecommerce\Helpers::keep_out_of_page_caches();
+			nocache_headers();
+		}
+
 		if ( array_key_exists( 'gtm4wp_user_logged_in', $_COOKIE ) ) {
 			setcookie(
 				'gtm4wp_user_logged_in',

@@ -18,6 +18,7 @@
 * Fixed: with WPML and the default language options on, categories, tags, post terms, the primary category, and the category and brand of WooCommerce and Easy Digital Downloads items are now reported in the default language too, not only titles and names. Thanks to the WPML compatibility team for the report and the proposed fix.
 * Fixed: with WooCommerce or Easy Digital Downloads, every page stopped with a fatal error when another plugin's code on the `gtm4wp_add_global_vars_array` filter returned something other than an array. GTM4WP now starts from an empty list in that case.
 * Fixed: with Easy Digital Downloads, a cart page that reports the visitor's cart in `view_cart` now asks page caching plugins not to store it, like the purchase pages already do.
+* Fixed: the page that reports `gtm4wp.userLoggedIn` or `gtm4wp.userRegistered` now asks page caching plugins not to store it, so a cached copy cannot repeat the event for other visitors.
 * Updated: tested with WooCommerce 11.3.0.
 
 ## 2.1.1 (2026-11-05)
