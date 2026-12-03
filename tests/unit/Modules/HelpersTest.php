@@ -144,8 +144,9 @@ final class HelpersTest extends TestCase {
 	}
 
 	public function test_flag_oneshot_event_is_a_noop_after_headers_sent(): void {
-		// A cookie cannot be set once output started; skip silently (the next
-		// non-cached request re-flags it).
+		// A cookie cannot be set once output started; skip silently. Nothing
+		// re-flags it later, which is why order received views set the cookie at
+		// template_redirect, before output (#697, #704).
 		Functions\when( 'headers_sent' )->justReturn( true );
 		$this->capture_event_cookie();
 
