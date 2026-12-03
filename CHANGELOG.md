@@ -16,6 +16,7 @@
 * Fixed: shop and cart pages no longer stop with a fatal error when the theme or another plugin hands over an empty add to cart button or cart remove link, as reported on a Woodmart store. Thanks to @marco1970 for the report.
 * Fixed: with the **CheckoutWC compatibility** option on, `add_shipping_info` and `add_payment_info` now fire when the shopper moves to the shipping and payment steps of CheckoutWC, and the fallback on order submit works too (#495). Thanks to @ignacyhologa for the report and the fix.
 * Fixed: with WPML and the default language options on, categories, tags, post terms, the primary category, and the category and brand of WooCommerce and Easy Digital Downloads items are now reported in the default language too, not only titles and names. Thanks to the WPML compatibility team for the report and the proposed fix.
+* Fixed: with WooCommerce or Easy Digital Downloads, every page stopped with a fatal error when another plugin's code on the `gtm4wp_add_global_vars_array` filter returned something other than an array. GTM4WP now starts from an empty list in that case.
 * Updated: tested with WooCommerce 11.3.0.
 
 ## 2.1.1 (2026-11-05)

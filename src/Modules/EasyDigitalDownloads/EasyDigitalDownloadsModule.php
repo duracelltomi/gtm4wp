@@ -170,6 +170,12 @@ final class EasyDigitalDownloadsModule extends AbstractModule {
 	 * @return array The parameter with added global JavaScript variables as key-value pairs.
 	 */
 	public function add_global_vars( $return_vars ) {
+		// An earlier callback may return a non-array; a key write on a scalar would
+		// stop every page (#703).
+		if ( ! is_array( $return_vars ) ) {
+			$return_vars = array();
+		}
+
 		$return_vars['gtm4wp_list_attribution']       = (int) ( true === $this->opt( GTM4WP_OPTION_INTEGRATE_EDDLISTATTRIBUTION ) );
 		$return_vars['gtm4wp_currency']               = function_exists( 'edd_get_currency' ) ? edd_get_currency() : '';
 		$return_vars['gtm4wp_product_per_impression'] = (int) $this->opt( GTM4WP_OPTION_INTEGRATE_EDDPRODPERIMPRESSION );
