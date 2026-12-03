@@ -172,6 +172,16 @@ final class WooCommerceModule extends AbstractModule {
 			add_action( 'template_redirect', array( $this, 'prevent_caching_custom_received_page' ) );
 		}
 
+		// #697: the render-time seed can run after headers are sent, so the one-shot
+		// cookie is set before any output (the same gate as the session resolver).
+		if (
+			$purchase_on_any_page
+			&& (bool) $this->opt( GTM4WP_OPTION_CACHE_SAFE_DATALAYER )
+			&& ! (bool) $this->opt( GTM4WP_OPTION_INTEGRATE_WCNOORDERTRACKEDFLAG )
+		) {
+			add_action( 'template_redirect', array( $this, 'flag_order_received_oneshot' ) );
+		}
+
 		add_action( 'wc_quick_view_before_single_product', array( $list_tracking, 'quick_view_before_single_product' ) );
 		add_filter( 'woocommerce_grouped_product_list_column_label', array( $list_tracking, 'grouped_product_list_column_label' ), 10, 2 );
 		add_filter( 'render_block_woocommerce/add-to-cart-with-options-grouped-product-item-selector', array( $list_tracking, 'grouped_product_block_item_data' ), 10, 3 );
@@ -256,6 +266,23 @@ final class WooCommerceModule extends AbstractModule {
 
 		\GTM4WP\Ecommerce\Helpers::keep_out_of_page_caches();
 		nocache_headers();
+	}
+
+	/**
+	 * Flags the one-shot event cookie on every order-received view (the custom page
+	 * too, through filter_is_order_received_page()). Unconditional: the cookie
+	 * carries no visitor value and the session marker stays gated where it is
+	 * written; with no marker the endpoint returns nothing and the client clears
+	 * the cookie. Hooked to template_redirect.
+	 *
+	 * @return void
+	 */
+	public function flag_order_received_oneshot(): void {
+		if ( ! function_exists( 'is_order_received_page' ) || ! is_order_received_page() ) {
+			return;
+		}
+
+		Helpers::flag_oneshot_event( true );
 	}
 
 	/**

@@ -191,6 +191,68 @@ final class WooCommerceModuleTest extends TestCase {
 		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
 	}
 
+	/**
+	 * Captures the names setcookie() is called with.
+	 *
+	 * @param array<int, string> $names Receives the cookie names, by reference.
+	 * @return void
+	 */
+	private function capture_cookie_names( array &$names ): void {
+		Functions\when( 'is_ssl' )->justReturn( false );
+		Functions\when( 'setcookie' )->alias(
+			static function ( $name ) use ( &$names ) {
+				$names[] = $name;
+				return true;
+			}
+		);
+	}
+
+	public function test_order_received_view_flags_the_oneshot_cookie_before_output(): void {
+		// #697: the render-time seed runs during output; the cookie must already be set.
+		$names = array();
+		$this->capture_cookie_names( $names );
+		Functions\when( 'is_order_received_page' )->justReturn( true );
+		Functions\when( 'headers_sent' )->justReturn( false );
+
+		$this->make_module()->flag_order_received_oneshot();
+
+		$this->assertSame( array( \GTM4WP\Modules\WooCommerce\Helpers::ONESHOT_EVENT_COOKIE ), $names );
+
+		// The seed in wp_head, after headers went out, is a no-op but finds the cookie set.
+		Functions\when( 'headers_sent' )->justReturn( true );
+		\GTM4WP\Modules\WooCommerce\Helpers::flag_oneshot_event( true );
+
+		$this->assertCount( 1, $names );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- test assertion reading the value the code under test just set.
+		$this->assertSame( '1', $_COOKIE[ \GTM4WP\Modules\WooCommerce\Helpers::ONESHOT_EVENT_COOKIE ] ?? null );
+	}
+
+	public function test_other_views_do_not_flag_the_oneshot_cookie(): void {
+		$names = array();
+		$this->capture_cookie_names( $names );
+		Functions\when( 'headers_sent' )->justReturn( false );
+
+		$this->make_module()->flag_order_received_oneshot();
+
+		$this->assertSame( array(), $names );
+		$this->assertArrayNotHasKey( \GTM4WP\Modules\WooCommerce\Helpers::ONESHOT_EVENT_COOKIE, $_COOKIE );
+	}
+
+	public function test_custom_order_received_page_flags_the_oneshot_cookie(): void {
+		// The custom page reaches the pre-flag through the module's own filter.
+		$names  = array();
+		$module = $this->make_module( array( GTM4WP_OPTION_INTEGRATE_WCCUSTOMORDERRECEIVEDPAGE => '42' ) );
+		$this->capture_cookie_names( $names );
+		Functions\when( 'headers_sent' )->justReturn( false );
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'is_page' )->alias( static fn ( $id ) => 42 === $id );
+		Functions\when( 'is_order_received_page' )->alias( static fn () => $module->filter_is_order_received_page( false ) );
+
+		$module->flag_order_received_oneshot();
+
+		$this->assertSame( array( \GTM4WP\Modules\WooCommerce\Helpers::ONESHOT_EVENT_COOKIE ), $names );
+	}
+
 	public function test_other_pages_stay_cacheable(): void {
 		Functions\when( 'is_page' )->alias( static fn ( $id ) => 99 === $id );
 		Functions\expect( 'nocache_headers' )->never();

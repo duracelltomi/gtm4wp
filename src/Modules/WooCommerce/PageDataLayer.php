@@ -1134,10 +1134,10 @@ final class PageDataLayer {
 	 * session on every endpoint request would hand a fresh WooCommerce session
 	 * cookie to visitors who have none, and page caches bypass for any visitor
 	 * carrying one, defeating the cache-safe mode. Only the cookie's PRESENCE is
-	 * read; PurchaseTracking and ListTracking set it together with the session
-	 * marker. The order_awaiting_payment fallback in pending_session_order_id()
-	 * therefore only resolves once a real one-shot flagged the cookie - acceptable,
-	 * remember_order()'s hooks cover every payment method.
+	 * read; PurchaseTracking and ListTracking set it with the session marker, and
+	 * every order received view sets it before output (#697). The
+	 * order_awaiting_payment fallback in pending_session_order_id() resolves only
+	 * the buyer's own session, through the same gates.
 	 *
 	 * @return object|null WooCommerce with a live session, or null.
 	 */

@@ -15,6 +15,7 @@
 * Fixed: with Easy Digital Downloads, a cart page that reports the visitor's cart in `view_cart` now asks page caching plugins not to store it, like the purchase pages already do.
 * Fixed: the page that reports `gtm4wp.userLoggedIn` or `gtm4wp.userRegistered` now asks page caching plugins not to store it, so a cached copy cannot repeat the event for other visitors.
 * Fixed: with the cache-safe data layer on, logging out now removes the cookie that marks a logged-in visitor right away, so a logout that lands on a cached page no longer leaves it set for the next person using that browser.
+* Fixed: with the cache-safe data layer and "Reliable purchase tracking" on, an order that was still Pending payment on the order received page could be lost on block themes and some servers. It is now recovered on the next page. A theme's own thank-you page needs to be set as the "Custom order received (thank-you) page".
 * Updated: tested with WooCommerce 11.3.0.
 
 ## 2.1.1 (2026-11-05)

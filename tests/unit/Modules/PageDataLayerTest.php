@@ -3835,6 +3835,24 @@ final class PageDataLayerTest extends TestCase {
 		$this->assertArrayNotHasKey( '_ga_tracked', $order->saved_meta, 'The endpoint (a public GET) must not write the _ga_tracked order meta.' );
 	}
 
+	public function test_resolve_pending_purchase_null_with_the_event_cookie_but_no_marker(): void {
+		// #697: the order-received pre-flag sets the cookie whatever the order; with
+		// no marker the resolver answers nothing and writes nothing.
+		Functions\expect( 'wc_get_order' )->never();
+		$session = $this->stub_wc_pending( 0 );
+
+		$page_datalayer = $this->make_page_datalayer(
+			array(
+				GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE => true,
+				GTM4WP_OPTION_INTEGRATE_WCPURCHASEONANYPAGE => true,
+			)
+		);
+
+		$this->assertNull( $page_datalayer->resolve_pending_purchase() );
+		$this->assertNull( $page_datalayer->resolve_readded_to_cart() );
+		$this->assertSame( array(), $session->sets );
+	}
+
 	public function test_resolve_pending_purchase_null_without_the_event_cookie(): void {
 		// oneshot_wc()'s gate: with no event cookie the resolver never loads the WC
 		// session (keeping an anonymous Tier-2 fetch free of WooCommerce session work),
