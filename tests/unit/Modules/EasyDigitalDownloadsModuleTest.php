@@ -255,4 +255,32 @@ final class EasyDigitalDownloadsModuleTest extends TestCase {
 		$this->assertContains( 'jquery', $enqueued['gtm4wp-edd'], 'EDD fires its gateway event through jQuery.' );
 		$this->assertContains( 'gtm4wp-ecommerce-generic', $enqueued['gtm4wp-edd'] );
 	}
+
+	/**
+	 * Values an earlier callback on the global-vars filter can return instead
+	 * of an array; a key write on any of them stopped every page (#703).
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function non_array_global_vars(): array {
+		return array(
+			'string' => array( 'x' ),
+			'int'    => array( 3 ),
+			'true'   => array( true ),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'non_array_global_vars' )]
+	public function test_add_global_vars_survives_a_non_array_from_an_earlier_callback( $earlier ): void {
+		Functions\when( 'get_option' )->justReturn( array() );
+		Functions\when( 'edd_get_currency' )->justReturn( 'EUR' );
+
+		$module = new EasyDigitalDownloadsModule();
+		$this->set_private( $module, 'options', new Options( $module->defaults() ) );
+
+		$vars = $module->add_global_vars( $earlier );
+
+		$this->assertIsArray( $vars );
+		$this->assertSame( 'EUR', $vars['gtm4wp_currency'] );
+	}
 }

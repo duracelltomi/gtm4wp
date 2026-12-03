@@ -73,6 +73,30 @@ final class WooCommerceModuleTest extends TestCase {
 		return $module;
 	}
 
+	/**
+	 * Values an earlier callback on the global-vars filter can return instead
+	 * of an array; a key write on any of them stopped every page (#703).
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function non_array_global_vars(): array {
+		return array(
+			'string' => array( 'x' ),
+			'int'    => array( 3 ),
+			'true'   => array( true ),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'non_array_global_vars' )]
+	public function test_add_global_vars_survives_a_non_array_from_an_earlier_callback( $earlier ): void {
+		Functions\when( 'get_woocommerce_currency' )->justReturn( 'EUR' );
+
+		$vars = $this->make_module()->add_global_vars( $earlier );
+
+		$this->assertIsArray( $vars );
+		$this->assertSame( 'EUR', $vars['gtm4wp_currency'] );
+	}
+
 	public function test_add_global_vars_exposes_the_remarketing_id_prefix(): void {
 		Functions\when( 'get_woocommerce_currency' )->justReturn( 'EUR' );
 
