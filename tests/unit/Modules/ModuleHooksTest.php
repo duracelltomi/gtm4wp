@@ -304,6 +304,34 @@ final class ModuleHooksTest extends TestCase {
 		$this->assertFalse( has_action( 'template_redirect', array( $module, 'prevent_caching_custom_received_page' ) ) );
 	}
 
+	/**
+	 * #697: the order-received pre-flag is wired only where the session resolver
+	 * can deliver a pending purchase.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: bool}>
+	 */
+	public static function order_received_preflag_cases(): array {
+		$on = array(
+			GTM4WP_OPTION_INTEGRATE_WCTRACKECOMMERCE    => true,
+			GTM4WP_OPTION_CACHE_SAFE_DATALAYER          => true,
+			GTM4WP_OPTION_INTEGRATE_WCPURCHASEONANYPAGE => true,
+		);
+
+		return array(
+			'all on'                  => array( $on, true ),
+			'cache-safe off'          => array( array( GTM4WP_OPTION_CACHE_SAFE_DATALAYER => false ) + $on, false ),
+			'reliable purchase off'   => array( array( GTM4WP_OPTION_INTEGRATE_WCPURCHASEONANYPAGE => false ) + $on, false ),
+			'tracked flag not in use' => array( array( GTM4WP_OPTION_INTEGRATE_WCNOORDERTRACKEDFLAG => true ) + $on, false ),
+		);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'order_received_preflag_cases' )]
+	public function test_woocommerce_wires_the_order_received_preflag( array $stored, bool $expected ): void {
+		$module = $this->register_woocommerce_hooks( $stored );
+
+		$this->assertSame( $expected, is_int( has_action( 'template_redirect', array( $module, 'flag_order_received_oneshot' ) ) ) );
+	}
+
 	public function test_woocommerce_does_not_seed_purchase_hooks_by_default(): void {
 		// With tracking on but neither reliability option, the order-remember seed
 		// hooks (payment_complete / status_changed) stay off.
