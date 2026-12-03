@@ -7,6 +7,7 @@
 
 namespace GTM4WP\Tests\unit\Modules;
 
+use GTM4WP\Tests\unit\WpmlScopeModel;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use GTM4WP\Ecommerce\Helpers as EcommerceHelpers;
@@ -472,17 +473,9 @@ final class DownloadDataTest extends TestCase {
 	 * wp_get_post_terms() here models that adjustment.
 	 */
 	public function test_master_language_term_reads_run_in_the_default_language_under_wpml_id_adjustment(): void {
-		$lang = (object) array( 'current' => 'de' );
-		add_filter( 'wpml_current_language', static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_current_language' )->zeroOrMoreTimes()->andReturnUsing( static fn () => $lang->current );
-		Filters\expectApplied( 'wpml_default_language' )->zeroOrMoreTimes()->andReturn( 'en' );
+		$lang = new WpmlScopeModel( 'de' );
 		Filters\expectApplied( 'wpml_object_id' )->zeroOrMoreTimes()->andReturnUsing(
 			static fn ( $id ) => 55 === (int) $id ? 100 : $id
-		);
-		\Brain\Monkey\Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
-			static function ( $to ) use ( $lang ) {
-				$lang->current = $to;
-			}
 		);
 		Functions\when( 'edd_get_download' )->alias(
 			static fn ( $id ) => 100 === (int) $id
@@ -497,7 +490,7 @@ final class DownloadDataTest extends TestCase {
 		);
 		Functions\when( 'wp_get_post_terms' )->alias(
 			static function ( $id, $taxonomy ) use ( $lang ) {
-				$prefix = 'en' === $lang->current ? 'Master' : 'Translated';
+				$prefix = 'en' === $lang->current() ? 'Master' : 'Translated';
 				if ( 'download_tag' === $taxonomy ) {
 					return array( (object) array( 'name' => $prefix . ' Brand' ) ); // phpcs:ignore
 				}
@@ -514,7 +507,8 @@ final class DownloadDataTest extends TestCase {
 
 		$this->assertSame( 'Master Cat', $item['item_category'] );
 		$this->assertSame( 'Master Brand', $item['item_brand'] );
-		$this->assertSame( 'de', $lang->current, 'The page language must be restored.' );
+		$this->assertSame( 'de', $lang->current(), 'The page language must be restored.' );
+		$this->assertSame( array(), $lang->stack, 'Every scope must be closed (#701).' );
 	}
 
 	/**

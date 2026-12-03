@@ -105,7 +105,9 @@ final class DefaultLanguage {
 		try {
 			return $read();
 		} finally {
-			do_action( 'wpml_switch_language', $current );
+			// null closes the scope opened above; re-naming $current would open a
+			// second one, since WPML 5.0 keeps switches on a stack (RI-46, #701).
+			do_action( 'wpml_switch_language', null );
 		}
 	}
 
