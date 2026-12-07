@@ -5,7 +5,7 @@
 * Added: for developers, a cancelable `gtm4wp:before-add-to-cart` event on the product form, dispatched before the product page `add_to_cart` is pushed. A plugin that changes the cart on the server can correct `items` and `value` in `event.detail`, or call `preventDefault()` and push its own event. (#494)
 * Changed: media progress events now start at 10%. The `mediaPercentage` 0 event is gone, since the `play` state of `gtm4wp.mediaPlayerStateChange` reports the start. If a GTM trigger uses `mediaPercentage` equal to 0, move it to that state. (#455)
 
-## 2.1.2
+## 2.1.2 (2026-12-07)
 
 * Fixed: when files are missing from the plugin folder, for example after an incomplete update or upload, the site no longer stops with a fatal error. The plugin stays inactive, and an admin notice and a critical Site Health item explain how to install it again. (#488)
 * Fixed: on the block Checkout page, `add_shipping_info` and `add_payment_info` no longer fire as soon as the page loads. As on the classic checkout, they fire when the shopper changes the shipping or payment method, or when the order is placed, so expect fewer of both (#492). Thanks to @rodolphedecroix-design for the report.
