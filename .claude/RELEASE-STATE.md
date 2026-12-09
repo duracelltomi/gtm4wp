@@ -37,7 +37,7 @@ Epoch: **2026-11-05** — 2.1.0 became the wordpress.org stable; `2.0` frozen li
 | Also frozen | `2.0` (last release 2.0.6), same policy |
 | PHP floor | 8.0 |
 | WP floor | 6.3 |
-| WP tested up to | 7.1 |
+| WP tested up to | 7.2 |
 | WC floor | 5.0 |
 | WC tested up to | 11.3.0 |
 
@@ -64,6 +64,7 @@ Epoch: **2026-11-05** — 2.1.0 became the wordpress.org stable; `2.0` frozen li
 
 | Date | Event |
 |---|---|
+| 2026-12-09 | `Tested up to: 7.2` after WordPress 7.2 GA (2026-12-08): U92 run on the dev network with the 2.1.2 code (front end incl. a test purchase, settings screen, Site Health) and the Search Console Tag Manager check on gtm4wp.com (U201). Readme-only update on wordpress.org (`trunk` + `tags/2.1.2`), no new version |
 | 2026-12-07 | 2.1.2 patch released, cut from `2.1` (release commit `6aef5ce`); 15 changelog bullets, all also on `master`. Gate: review 61 covers `2.1.1..2.1` and its verified fix session (#404, #405, #518, #697, #701-#704), suites green, upstream drift check no blockers (WP 7.1.5 / 7.2-RC5, WC 11.3.1). Readme changelog trimmed to 3,983 words (2.0.x folded into one line). GitHub asset SHA256-verified, 180 files, single slug top folder, Latest. wordpress.org SVN r3849493 (trunk) / r3849497 (`tags/2.1.2`) 10:54 UTC, verified: `trunk`, `tags/2.1.2` and the plain download URL 180 of 180 files identical to the release ZIP, `Stable tag: 2.1.2` in both readmes, info API 2.1.2 within minutes |
 | 2026-11-05 | 2.1.1 patch released, cut from `2.1` (release commit `3119ab7`): same code as 2.1.0, only the version strings and `readme.txt` differ, so that a new package URL replaces the incomplete 2.1.0 some sites received after the update opened (fatal on the missing EDD module; where those sites got the old package from is unconfirmed). GitHub asset SHA256-verified, 180 files, single slug top folder; gate: no production change since the reviewed 2.1.0, suites green, upstream drift check no blockers. wordpress.org SVN r3786570/r3786571 19:39 CET, verified: `trunk`, `tags/2.1.1` and the plain download URL 180 of 180 files identical to the release ZIP, `Stable tag: 2.1.1` in both readmes, info API 2.1.1 at once, update-check still 2.1.0 in the review hold |
 | 2026-11-05 | 2.1.0 stable released from `master` (release commit `514fe74`, `2.1` branch created there; GitHub 2026-11-04, asset SHA256-verified, 207 entries, 180 files; gate: reviews 58 and 59 no blocker, 81 open rows re-evaluated, none met the bar; upstream drift check no blockers; readme changelog 3,971 words); `2.0` frozen, reported-security-fixes only. wordpress.org SVN 2026-11-05: r3785522/r3785527 carried only modified files, corrected by r3785560 ten minutes later (`trunk` and `tags/2.1.0` then 180 files per-file identical); the update API still held 2.0.6 throughout |
